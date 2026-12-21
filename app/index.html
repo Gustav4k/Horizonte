@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://tiles.maps.eox.at https://s3.amazonaws.com; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Horizonte</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<canvas id="gl" aria-label="Cena do voo"></canvas>
+
+<main id="menu" hidden>
+  <header>
+    <h1>Horizonte</h1>
+    <nav role="tablist" aria-label="Seções">
+      <button role="tab" data-tab="voar">Voar</button><button role="tab" data-tab="desafios">Desafios</button><button role="tab" data-tab="hangar">Hangar</button><button role="tab" data-tab="opcoes">Opções</button><button role="tab" data-tab="ajuda">Comandos</button>
+    </nav>
+    <div id="padtip"></div><button id="upd" class="plain" hidden></button><button id="quit" class="plain">Sair</button>
+  </header>
+
+  <section id="voar" class="page">
+    <div class="side">
+      <button id="pick" class="craft" data-go="hangar"><b></b><span></span></button>
+      <div class="field"><label for="from">Decolagem</label><input id="from" autocomplete="off" spellcheck="false"><div class="list" hidden></div></div>
+      <div class="field"><label for="to">Destino</label><input id="to" autocomplete="off" spellcheck="false" placeholder="Nenhum: voo livre"><div class="list" hidden></div></div>
+      <div class="field" id="durF"><span class="lb">Duração da viagem</span><div class="seg" id="dur"></div></div>
+      <div class="field"><span class="lb">Começar</span><div class="seg" id="place"></div></div>
+      <div class="field"><span class="lb">Hora do dia</span><div class="seg wrap" id="hour"></div></div>
+      <div class="field"><span class="lb">Tempo</span><div class="seg wrap" id="wx"></div></div>
+      <label class="check" id="pilotF"><input type="checkbox" id="pilot"><span>Copiloto faz a viagem toda</span></label>
+      <p id="note"></p>
+    </div>
+    <div class="mapw"><canvas id="map" tabindex="0" aria-label="Mapa-múndi: clique em um aeroporto"></canvas><div class="mapb"><button id="zin" aria-label="Aproximar">+</button><button id="zout" aria-label="Afastar">−</button></div><i id="aim"></i><p id="maptip"></p><small>Sentinel-2 cloudless por EOX (dados Copernicus modificados)</small></div>
+    <footer><div id="sum"></div><button id="resume" class="second" hidden>Continuar o último voo</button><button id="go" class="prime">Voar</button></footer>
+  </section>
+
+  <section id="desafios" class="page"><div class="cards" id="tasks"></div></section>
+
+  <section id="hangar" class="page">
+    <div class="fleet" id="fleet"></div>
+    <div class="spec"><h2 id="hName"></h2><p id="hDesc"></p><dl id="hSpec"></dl></div>
+    <div class="paint">
+      <div class="field"><span class="lb">Pintura</span><div class="seg wrap" id="pat"></div></div>
+      <div class="row"><div class="field"><span class="lb">Cores</span><div class="cols"><input type="color" id="c0" aria-label="Cor de fundo"><input type="color" id="c1" aria-label="Cor principal"><input type="color" id="c2" aria-label="Cor secundária"></div></div><div class="field"><label for="c3">Fumaça</label><div class="cols"><input type="color" id="c3"></div></div></div>
+      <div class="field"><span class="lb">Acabamento</span><div class="seg wrap" id="fin"></div></div>
+      <div class="row"><div class="field"><label for="reg">Matrícula</label><input id="reg" maxlength="9" spellcheck="false"></div><div class="field"><label for="ttl">Nome na fuselagem</label><input id="ttl" maxlength="14" spellcheck="false"></div></div>
+      <div class="field"><label for="fuel">Combustível <output id="fuelO"></output></label><input type="range" id="fuel" min="5" max="100" step="5"></div>
+      <div class="field"><label for="pay">Carga <output id="payO"></output></label><input type="range" id="pay" min="0" max="100" step="5"></div>
+      <div class="field"><label for="boost">Motor <output id="boostO"></output></label><input type="range" id="boost" min="80" max="150" step="5"></div>
+      <button id="reset" class="second">Voltar ao original</button>
+    </div>
+  </section>
+
+  <section id="opcoes" class="page"><div class="opts">
+    <div class="field"><span class="lb">Detalhe do cenário</span><div class="seg" id="oDet"></div></div>
+    <div class="field"><span class="lb">Nitidez máxima</span><div class="seg" id="oRes"></div><p>O jogo baixa a nitidez sozinho quando precisa para manter 60 quadros por segundo.</p></div>
+    <div class="field"><span class="lb">Unidades</span><div class="seg" id="oUni"></div></div>
+    <div class="field"><span class="lb">Câmera inicial</span><div class="seg" id="oCam"></div></div>
+    <div class="field"><label for="oVol">Volume <output id="oVolO"></output></label><input type="range" id="oVol" min="0" max="100" step="5"></div>
+    <label class="check"><input type="checkbox" id="oAss"><span>Ajuda de voo: estabiliza e evita o estol</span></label>
+    <label class="check"><input type="checkbox" id="oInv"><span>Inverter nariz (W sobe, S desce)</span></label>
+    <label class="check"><input type="checkbox" id="oVoz"><span>Avisos falados da cabine</span></label>
+    <label class="check"><input type="checkbox" id="oGra"><span>Grama ao vento</span></label>
+    <label class="check"><input type="checkbox" id="oTra"><span>Outros aviões no céu</span></label>
+    <label class="check"><input type="checkbox" id="oVib"><span>Vibração do controle</span></label>
+    <label class="check"><input type="checkbox" id="oFps"><span>Mostrar quadros por segundo</span></label>
+    <p>Imagens: Sentinel-2 cloudless, s2maps.eu, por EOX IT Services GmbH (contém dados Copernicus Sentinel modificados). Relevo: Terrain Tiles na AWS. Aeroportos: OurAirports. Planeta e luzes: NASA. Gráficos: three.js.</p>
+  </div></section>
+
+  <section id="ajuda" class="page"><div class="seg" id="kSeg"></div><div class="keys" id="keys"></div></section>
+</main>
+
+<div id="hud" hidden>
+  <div class="tl"><p id="goal"></p><p id="trip"></p></div>
+  <div class="tc" aria-live="polite"><p id="toast"></p></div>
+  <div class="tr"><p id="clk"></p><p id="cond"></p><p id="fps"></p><button id="camB"></button></div>
+  <div class="mark" id="mark" hidden><i></i><span></span></div>
+  <div class="bl"><canvas id="pfd" width="420" height="400" aria-label="Instrumento de voo"></canvas></div>
+  <div class="bc"><div id="apbar" hidden></div><div id="state"></div></div>
+  <div class="br"><canvas id="mini" width="420" height="320" aria-label="Minimapa"></canvas></div>
+</div>
+
+<div id="load"><div><p class="big" id="loadT">Horizonte</p><p id="loadS">Abrindo o hangar</p><div class="bar"><i></i></div></div></div>
+
+<div id="pause" hidden><div class="box"><h2>Voo em pausa</h2><div class="field"><span class="lb">Tempo</span><div class="seg wrap" id="pWx"></div></div><div class="field"><span class="lb">Hora do dia</span><div class="seg wrap" id="pHour"></div></div><div class="acts"><button id="pGo" class="prime">Continuar</button><button id="pRe" class="second">Recomeçar</button><button id="pKeys" class="second">Comandos</button><button id="pOut" class="second">Menu principal</button></div><div id="pHelp" class="keys" hidden></div></div></div>
+
+<div id="over" hidden><div class="box"><h2 id="oT"></h2><p id="oS"></p><p id="oStars" class="stars"></p><dl id="oD"></dl><div class="acts"><button id="oRe" class="prime"></button><button id="oGo" class="second">Continuar voando</button><button id="oOut" class="second">Menu principal</button></div></div></div>
+
+<div id="bigmap" hidden><canvas id="bm" aria-label="Mapa de navegação"></canvas><button id="bmX" class="second">Fechar mapa (M)</button></div>
+<script src="bundle.js"></script>
+</body>
+</html>

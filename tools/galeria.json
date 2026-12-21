@@ -1,0 +1,1 @@
+[{"until": "window.ok"}, {"js": "window.NOSE=2.4;window.LOOK=[0,0,0];window.UT=14; return sheet(['a320','e195','b787','uh60','c130','concorde','b747','atr','c172'],.8,.12,{},1,3)", "shot": "p1"}, {"js": "window.NOSE=3.2;return sheet(['a320','c172'],.001,-.02,{},1,2)", "shot": "p0"}]

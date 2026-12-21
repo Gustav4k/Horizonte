@@ -1,0 +1,1 @@
+[{"until": "window.T&&T.ok"}, {"js": "T.lat=-22.9735;T.lon=-43.1853;T.agl=4;T.pitch=-10;T.yaw=40", "wait": 9000, "shot": "n3"}, {"js": "T.lat=-22.9101;T.lon=-43.1631;T.agl=3;T.pitch=-9;T.yaw=20", "wait": 9000, "shot": "n4"}, {"js": "T.lat=-22.9533;T.lon=-43.1905;T.agl=14;T.yaw=75;T.pitch=-14", "wait": 14000, "shot": "n1"}, {"js": "return [T.ms,T.tri]"}]
