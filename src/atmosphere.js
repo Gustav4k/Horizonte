@@ -130,7 +130,7 @@ float dens(vec3 p,float h,bool fine){
 
 const cloudFrag = /* glsl */`
 precision highp float; varying vec2 vUv; ${SKY_GLSL} ${CLOUD_DENS}
-uniform sampler2D tDepth,tPrev; uniform mat4 uInvProj,uInvView,uPrevVP; uniform vec2 uZ; uniform float uFrame,uReset; uniform vec3 uAmbC;
+uniform sampler2D tDepth,tPrev; uniform mat4 uInvProj,uInvView,uPrevVP; uniform vec2 uZ; uniform float uFrame,uReset; uniform vec3 uAmbC; uniform vec4 uObj;
 const float RG=6371000.;
 float shell(float h0,float mu,float H,bool far){ float r=RG+h0, b=r*mu, c=(h0-H)*(r+RG+H), D=b*b-c; if(D<0.) return -1.; D=sqrt(D); return far? (b>0.? -c/(b+D): -b+D) : (b<0.? c/(-b+D) : -b-D); }
 void main(){
@@ -167,7 +167,8 @@ void main(){
   if(h0<9800.&&d.y>.01){ float t=shell(h0,d.y,10000.,true); if(t<dist){ vec2 p=(d*t).xz+uCloudOff; p+=(texture2D(uCov,p/96000.).rg-.5)*26000.; float ci=texture2D(uCov,p/192000.).r*.55+texture2D(uCov,p/vec2(48000.,24000.)).g*.3+texture2D(uCov,p/vec2(16000.,9600.)).b*.15; ci=smoothstep(.5,.82,ci)*.4*smoothstep(.02,.2,d.y); L+=T*ci*(uSunCol*.1+uAmbC*.8); T*=1.-ci*.7; } }
   vec4 cur=vec4(L,1.-T);
   vec4 pc=uPrevVP*vec4(d*1e5,0.); vec2 pu=pc.xy/pc.w*.5+.5;
-  if(uReset<.5&&pc.w>0.&&all(greaterThan(pu,vec2(0.)))&&all(lessThan(pu,vec2(1.)))) cur=mix(texture2D(tPrev,pu),cur,.14);
+  float to=dot(uObj.xyz,d); bool obj=to>0.&&length(uObj.xyz-d*to)<uObj.w; // perto do avião não usa o histórico: com a câmera parada a nuvem do quadro anterior ficaria por cima dele
+  if(!obj&&uReset<.5&&pc.w>0.&&all(greaterThan(pu,vec2(0.)))&&all(lessThan(pu,vec2(1.)))) cur=mix(texture2D(tPrev,pu),cur,.14);
   gl_FragColor=cur;
 }`;
 
@@ -236,7 +237,7 @@ export class Atmosphere {
     this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const M = (frag, uniforms, defines) => new THREE.ShaderMaterial({ vertexShader: FS, fragmentShader: frag, uniforms, defines: defines || {}, depthTest: false, depthWrite: false, toneMapped: false });
     this.mLut = M(skyLutFrag, U);
-    this.mCloud = M(cloudFrag, { ...U, tDepth: { value: null }, tPrev: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uZ: { value: new THREE.Vector2() }, uFrame: { value: 0 }, uReset: { value: 1 }, uAmbC: { value: V3(0, 0, 0) } }, { STEPS: 26 });
+    this.mCloud = M(cloudFrag, { ...U, tDepth: { value: null }, tPrev: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uObj: { value: new THREE.Vector4() }, uZ: { value: new THREE.Vector2() }, uFrame: { value: 0 }, uReset: { value: 1 }, uAmbC: { value: V3(0, 0, 0) } }, { STEPS: 26 });
     this.mComp = M(compFrag, { uTime: U.uTime, uFlash: U.uFlash, tScene: { value: null }, tDepth: { value: null }, tCloud: { value: null }, tLate: { value: null }, uZ: this.mCloud.uniforms.uZ, uLow: { value: new THREE.Vector2(1, 1) }, uExp: { value: 1 }, uGrey: { value: 0 }, uSunS: { value: V3(0, 0, 0) }, uSunTint: { value: V3(1, 1, 1) } });
     this.mFx = M(fxaaFrag, { tMap: { value: null }, uPx: { value: new THREE.Vector2() } });
     this.uStar = { value: new THREE.Matrix3() };
@@ -291,7 +292,7 @@ export class Atmosphere {
   }
   render(camera, opt = {}) {
     const u = this.mCloud.uniforms, r = this.r; this.frame++;
-    camera.updateMatrixWorld(); u.uInvProj.value.copy(camera.projectionMatrixInverse); u.uInvView.value.copy(camera.matrixWorld);
+    camera.updateMatrixWorld(); u.uObj.value.set(-camera.position.x, -camera.position.y, -camera.position.z, (opt.obj || 0) * 1.6); u.uInvProj.value.copy(camera.projectionMatrixInverse); u.uInvView.value.copy(camera.matrixWorld);
     if (this.frame % 2 || !this.ready) this.pass(this.mLut, this.lut); this.ready = true;
     r.setRenderTarget(this.main); r.clear(); r.render(this.scene, camera);
     { const sh = r.shadowMap.autoUpdate, au = this.scene.matrixWorldAutoUpdate, m = camera.layers.mask, ca = r.getClearAlpha(), cc = r.getClearColor(new THREE.Color()); r.shadowMap.autoUpdate = false; this.scene.matrixWorldAutoUpdate = false; camera.layers.set(1); r.setRenderTarget(this.lt); r.setClearColor(this.black, 0); r.clear(); r.render(this.scene, camera); r.setClearColor(cc, ca); camera.layers.mask = m; r.shadowMap.autoUpdate = sh; this.scene.matrixWorldAutoUpdate = au; }

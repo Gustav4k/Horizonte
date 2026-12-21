@@ -2,7 +2,7 @@
   "type": "module",
   "name": "horizonte",
   "productName": "Horizonte",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Horizonte: simulador de voo no planeta real",
   "main": "main.cjs",
   "author": "Gustav4k",
