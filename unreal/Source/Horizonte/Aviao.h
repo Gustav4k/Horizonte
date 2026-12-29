@@ -54,7 +54,7 @@ public:
 	/** Uma linha do menu: escolhas lado a lado, ou um botão quando não há escolhas. */
 	struct FItem { FString Nome; TArray<FString> Ops; int32 Atual = 0; TFunction<void(int32)> Muda; FString Nota; };
 	TArray<FItem> Itens();
-	bool bMenu = false, bMetrico = false, bInverte = false, bFps = false, bPainel = true, bTeclasControle = false; int32 Aba = 0, Item = 0, Pista = 0, Destino = -1, Beleza = -1, Qualidade = 2, Limite = 0;
+	bool bMenu = false, bEstreia = false, bMetrico = false, bInverte = false, bFps = false, bPainel = true, bTeclasControle = false; int32 Aba = 0, Item = 0, Pista = 0, Destino = -1, Beleza = -1, Qualidade = 2, Limite = 0;
 	struct FAlvo { FBox2D R; int32 Aba, Item, Op; }; mutable TArray<FAlvo> Alvos; // onde o mouse pode clicar: preenchido por quem desenha
 	/** Um comando do jogo: a mesma tabela serve o teclado, o controle e a lista do menu. */
 	struct FCmd { FKey T; const TCHAR* Tecla; FKey G; bool bView; const TCHAR *Botao, *Que; void (*Faz)(AAviao&); };
