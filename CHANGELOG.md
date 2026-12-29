@@ -1,0 +1,29 @@
+# Histórico de versões
+
+A linha **2.x** é o jogo atual, feito na Unreal Engine. A linha **1.x** é a versão leve, feita em three.js.
+
+## 1.2.0 (versão leve) · 28/12/2026
+- **Monumentos** do mundo todo em 3D, com praça em volta, e aeronaves redesenhadas
+- Quatro níveis de **qualidade gráfica**, também no menu de pausa
+- Não baixa mais a 2.x sozinha: um botão no menu mostra o tamanho e espera você decidir
+- Na primeira abertura, o jogo aponta para a aula **Primeiro voo**
+- Se faltar WebGL, algum arquivo, a internet ou o som, o jogo diz o que houve. Quando o mapa cai, dá para tentar de novo pela pausa
+- **Diagnóstico** em Opções, com botão de copiar, para mandar junto com um problema
+- Se a tela cair, reabre sozinha até três vezes, com espera crescente, e depois avisa
+- Leitores de tela recebem velocidade, altitude, proa e alertas; as abas do menu aceitam as setas
+
+## 2.0.0 · 23/12/2026
+- O Horizonte refeito na **Unreal Engine 5.8**
+- Aeroportos com terminais, pátios e torres no traçado real, entre eles Guarulhos, Galeão, Santos Dumont e JFK
+- Cockpit nas 36 aeronaves, com telas funcionando
+- Vegetação de acordo com o bioma no planeta inteiro, cataratas, recifes e mar com ondas
+- Nuvens, chuva, neve, raios e trovões refeitos
+- Estrelas, lua, luzes e faróis no avião; casco em brasa; estrondo sônico com disco de vapor
+
+## 1.1.1 · 20/12/2026
+- Estrondo sônico refeito como disco de vapor largo
+- Nuvens distantes não cobrem mais o avião com a câmera parada
+
+## 1.1.0 · 20/12/2026
+- Chuva em 3D, mar sem emendas, prédios acesos à noite
+- Atualização automática dentro do jogo

@@ -1,29 +1,20 @@
-# Alvo visual do Horizonte
+# Roteiro do Horizonte
 
-![Alvo aprovado](alvo-visual.png)
+![Imagem que guiou o visual](alvo-visual.png)
 
-Imagem conceitual feita por IA e escolhida pelo usuário em 19/12/2026. Não é captura do jogo.
+Imagem conceitual feita por IA e escolhida em 19/12/2026 como alvo. **Não é captura do jogo.**
 
-## O que copiar dela
-- **Câmera:** 3ª pessoa, atrás e um pouco acima do avião, inclinado em curva.
-- **Avião:** preto fosco, painéis e desgaste visíveis, luz quente do sol na borda das asas.
-- **Propulsores:** chama violeta curta, saindo só dos dois bocais.
-- **Luz:** sol baixo, nuvens laranja e rosa, névoa clareando os morros distantes.
-- **Rio:** Cristo, Pão de Açúcar, enseada com barcos, prédios densos seguindo as ruas, orla curva.
-- **Cidade:** janelas e postes começando a acender; mata fechada nos morros.
-- **Mar:** faixa dourada do sol e ondas quebrando na areia.
+## Pronto na 2.0.0
+- Migração para a Unreal, com as 36 aeronaves, o copiloto, os desafios e o controle da versão antiga
+- Rio de Janeiro com relevo, ruas, prédios e monumentos nos lugares reais
+- Aeroportos principais com o traçado real; os demais com terminal padrão
+- Vegetação por bioma no planeta inteiro, mar com ondas, tempo, dia e noite
 
-## O que corrigir
-- O avião da imagem tem bocais quadrados e asas diferentes. Manter a forma do Darkstar do jogo (`src/fleet.js`).
-- O relevo e a posição dos marcos devem vir do mapa real, não da imagem.
+## Ainda não tem
+- **Prédios em 3D em cidades fora do Rio** na 2.0.0: nelas só aparece a imagem de satélite
+- Camada de plasma e a espuma do voo rasante sobre a água, que a versão leve tem
+- Teste em outras placas de vídeo
 
-## Teste na Unreal (no PC: Ryzen 5 5600XT, RX 7600)
-1. Darkstar detalhado, uma pista e céu de pôr do sol, já voando em 3ª pessoa.
-2. Rio visto do alto, com relevo, prédios e ruas nos lugares reais.
-3. Medir o FPS em 1080p. Meta: 60.
-4. Comparar com esta imagem e só então decidir se o resto do jogo migra.
-
-O jogo atual (three.js, versão 1.0.0) continua guardado e funcionando.
-
-## Parado
-Ruas e prédios reais do Rio no jogo atual: nada foi baixado do OpenStreetMap ainda (o servidor estava cheio) e nenhum código mudou.
+## O que o alvo pede e ainda pode melhorar
+- Névoa clareando os morros distantes e nuvens laranja no pôr do sol
+- Barcos na enseada e janelas acendendo aos poucos
