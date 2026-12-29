@@ -94,6 +94,16 @@ npm start
 
 O three.js vai empacotado no jogo, em versão fixa: nada de código é baixado durante o uso. A versão Unreal tem instruções próprias em [`unreal/README.md`](unreal/README.md).
 
+## O que os testes automáticos cobrem
+
+A cada envio à `main` e em cada pull request, o GitHub testa **só a versão leve**: roda os testes, abre o jogo sem placa de vídeo, voa e monta o aplicativo. O selo "Testes" fala dela.
+
+A versão Unreal **não** é compilada nem testada lá, porque precisa do motor inteiro e de arquivos que não estão no repositório. Ela é testada no PC do autor antes de cada versão.
+
+## Segurança
+
+[SECURITY.md](SECURITY.md) explica como avisar em particular sobre uma falha, como o jogo se atualiza e como conferir o SHA-256 do que você baixou.
+
 ## Participar
 
 [Conte um problema ou dê uma ideia](https://github.com/Gustav4k/Horizonte/issues/new/choose). O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md), e o que ainda é plano, no [roteiro](alvo/PLANO.md).

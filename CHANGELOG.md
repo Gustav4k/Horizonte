@@ -2,6 +2,11 @@
 
 A linha **2.x** é o jogo atual, feito na Unreal Engine. A linha **1.x** é a versão leve, feita em three.js.
 
+## 2.0.1 · ainda não publicada
+- **Atualização mais segura:** o jogo confere o SHA-512 do instalador antes de oferecer a instalação e apaga o arquivo se não bater. A 2.0.0 confere só o tamanho
+- Na primeira abertura, o jogo já mostra a aula **Primeiro voo**
+- Texturas mais comprimidas, para um download menor
+
 ## 1.2.0 (versão leve) · 28/12/2026
 - **Monumentos** do mundo todo em 3D, com praça em volta, e aeronaves redesenhadas
 - Quatro níveis de **qualidade gráfica**, também no menu de pausa
