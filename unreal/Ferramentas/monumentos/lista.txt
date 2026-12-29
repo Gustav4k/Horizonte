@@ -1,0 +1,101 @@
+cristo|Christ the Redeemer|-22.9519|-43.2105|90|Cristo Redentor
+bondinho|Sugarloaf Mountain|-22.9493|-43.1566|90|Bondinho do Pão de Açúcar|osm
+maracana|Maracanã Stadium|-22.9121|-43.2302|0|Maracanã
+lapa|Arcos da Lapa|-22.91303|-43.17996|15|Arcos da Lapa|osm
+pontern|Rio–Niterói Bridge|-22.8707|-43.1550|90|Ponte Rio-Niterói
+mac|Niterói Contemporary Art Museum|-22.9078|-43.1259|270|MAC de Niterói
+amanha|Museum of Tomorrow|-22.89403|-43.17941|17|Museu do Amanhã|osm
+catedralrj|Metropolitan Cathedral of Saint Sebastian, Rio de Janeiro|-22.9108|-43.18069|0|Catedral Metropolitana|osm
+sambodromo|Sambadrome Marquês de Sapucaí|-22.9114|-43.1968|346|Sambódromo|osm
+copapalace|Copacabana Palace|-22.9671|-43.1789|145|Copacabana Palace|osm
+municipalrj|Theatro Municipal (Rio de Janeiro)|-22.90905|-43.17667|158|Theatro Municipal|osm
+candelaria|Candelária Church|-22.90085|-43.17779|70|Igreja da Candelária|osm
+penha|Igreja de Nossa Senhora da Penha|-22.8400|-43.2760|90|Igreja da Penha
+engenhao|Estádio Olímpico Nilton Santos|-22.8932|-43.2923|0|Engenhão
+ilhafiscal|Ilha Fiscal|-22.89691|-43.16636|163|Ilha Fiscal|osm
+pracinhas|Monument to the Dead of World War II|-22.9151|-43.1717|0|Monumento aos Pracinhas
+gloria|Igreja de Nossa Senhora da Glória do Outeiro|-22.92152|-43.17539|0|Outeiro da Glória|osm
+central|Central do Brasil|-22.9038|-43.1914|180|Relógio da Central
+petrobras|Petrobras Headquarters|-22.9096|-43.17935|20|Edifício da Petrobras|osm
+santacruz|Fortaleza de Santa Cruz da Barra|-22.9379|-43.1357|270|Fortaleza de Santa Cruz
+rodario|Yup Star|-22.8937|-43.1930|0|Roda-gigante do Porto
+congresso|National Congress of Brazil|-15.7998|-47.8645|90|Congresso Nacional
+catedralbsb|Cathedral of Brasília|-15.7983|-47.8755|0|Catedral de Brasília
+pontejk|Juscelino Kubitschek bridge|-15.8230|-47.8300|0|Ponte JK
+torretvbsb|Brasília TV Tower|-15.7905|-47.8928|0|Torre de TV de Brasília
+alvorada|Palácio da Alvorada|-15.7925|-47.8226|270|Palácio da Alvorada
+masp|São Paulo Museum of Art|-23.5614|-46.6559|0|MASP
+estaiada|Octávio Frias de Oliveira Bridge|-23.6127|-46.6990|0|Ponte Estaiada
+altino|Altino Arantes Building|-23.5458|-46.6339|0|Farol Santander
+sesp|São Paulo Cathedral|-23.5513|-46.6343|270|Catedral da Sé
+obeliscosp|Obelisk of São Paulo|-23.5852|-46.6545|0|Obelisco do Ibirapuera
+lacerda|Lacerda Elevator|-12.9743|-38.5131|270|Elevador Lacerda
+barra|Farol da Barra|-13.0104|-38.5329|0|Farol da Barra
+amazonas|Amazon Theatre|-3.1303|-60.0234|180|Teatro Amazonas
+gasometro|Usina do Gasômetro|-30.0340|-51.2412|0|Usina do Gasômetro
+pampulha|Church of Saint Francis of Assisi|-19.8583|-43.9790|0|Igrejinha da Pampulha
+mon|Oscar Niemeyer Museum|-25.4101|-49.2671|0|Museu Oscar Niemeyer
+encantado|Christ the Protector|-29.2400|-51.8800|0|Cristo Protetor
+eiffel|Eiffel Tower|48.8584|2.2945|0|Torre Eiffel
+triunfo|Arc de Triomphe|48.8738|2.2950|116|Arco do Triunfo
+louvre|Louvre Pyramid|48.8610|2.3358|0|Pirâmide do Louvre
+notredame|Notre-Dame de Paris|48.8530|2.3499|296|Notre-Dame
+sacre|Sacré-Cœur, Paris|48.8867|2.3431|180|Sacré-Cœur
+bigben|Big Ben|51.5007|-0.1246|0|Big Ben e Westminster
+towerbridge|Tower Bridge|51.5055|-0.0754|160|Tower Bridge
+londoneye|London Eye|51.5033|-0.1196|270|London Eye
+shard|The Shard|51.5045|-0.0865|0|The Shard
+stonehenge|Stonehenge|51.1789|-1.8262|0|Stonehenge
+liberdade|Statue of Liberty|40.6892|-74.0445|150|Estátua da Liberdade
+empire|Empire State Building|40.7484|-73.9857|119|Empire State
+chrysler|Chrysler Building|40.7516|-73.9755|119|Edifício Chrysler
+wtc|One World Trade Center|40.7130|-74.0132|0|One World Trade Center
+brooklyn|Brooklyn Bridge|40.7061|-73.9969|135|Ponte do Brooklyn
+goldengate|Golden Gate Bridge|37.8199|-122.4783|355|Golden Gate
+washington|Washington Monument|38.8895|-77.0353|0|Monumento a Washington
+capitolio|United States Capitol|38.8899|-77.0091|90|Capitólio
+lincoln|Lincoln Memorial|38.8893|-77.0502|90|Memorial Lincoln
+needle|Space Needle|47.6205|-122.3493|0|Space Needle
+cntower|CN Tower|43.6426|-79.3871|0|CN Tower
+gateway|Gateway Arch|38.6247|-90.1848|90|Arco de St. Louis
+hollywood|Hollywood Sign|34.1341|-118.3215|190|Letreiro de Hollywood
+chichen|El Castillo, Chichen Itza|20.6829|-88.5686|0|Chichén Itzá
+teotihuacan|Pyramid of the Sun|19.6925|-98.8438|285|Pirâmide do Sol
+obeliscoba|Obelisco de Buenos Aires|-34.6037|-58.3816|0|Obelisco de Buenos Aires
+moai|Ahu Tongariki|-27.1258|-109.2769|300|Moais da Ilha de Páscoa
+coliseu|Colosseum|41.8902|12.4922|0|Coliseu
+pisa|Leaning Tower of Pisa|43.7230|10.3966|180|Torre de Pisa
+vaticano|St. Peter's Basilica|41.9022|12.4533|90|Basílica de São Pedro
+florenca|Florence Cathedral|43.7731|11.2560|270|Duomo de Florença
+sagrada|Sagrada Família|41.4036|2.1744|45|Sagrada Família
+atomium|Atomium|50.8949|4.3415|0|Atomium
+brandemburgo|Brandenburg Gate|52.5163|13.3777|90|Portão de Brandemburgo
+tvberlim|Fernsehturm Berlin|52.5208|13.4094|0|Torre de TV de Berlim
+colonia|Cologne Cathedral|50.9413|6.9581|270|Catedral de Colônia
+partenon|Parthenon|37.9715|23.7267|90|Partenon
+santasofia|Hagia Sophia|41.0086|28.9802|300|Santa Sofia
+azul|Sultan Ahmed Mosque|41.0054|28.9768|315|Mesquita Azul
+basilio|Saint Basil's Cathedral|55.7525|37.6231|0|Catedral de São Basílio
+belem|Belém Tower|38.6916|-9.2160|0|Torre de Belém
+gize|Great Pyramid of Giza|29.9792|31.1342|90|Pirâmides de Gizé
+burjkhalifa|Burj Khalifa|25.1972|55.2744|0|Burj Khalifa
+burjarab|Burj Al Arab|25.1412|55.1853|315|Burj Al Arab
+abraj|Abraj Al Bait|21.4189|39.8264|0|Torre do Relógio de Meca
+taj|Taj Mahal|27.1751|78.0421|180|Taj Mahal
+petronas|Petronas Towers|3.1579|101.7116|300|Torres Petronas
+sands|Marina Bay Sands|1.2834|103.8607|300|Marina Bay Sands
+toquio|Tokyo Tower|35.6586|139.7454|0|Torre de Tóquio
+skytree|Tokyo Skytree|35.7101|139.8107|0|Tokyo Skytree
+itsukushima|Itsukushima Shrine|34.2973|132.3182|315|Torii de Itsukushima
+taipei|Taipei 101|25.0336|121.5648|0|Taipei 101
+perola|Oriental Pearl Tower|31.2397|121.4998|0|Pérola do Oriente
+xangai|Shanghai Tower|31.2355|121.5013|0|Torre de Xangai
+paraiso|Temple of Heaven|39.8822|116.4066|180|Templo do Céu
+angkor|Angkor Wat|13.4125|103.8670|270|Angkor Wat
+opera|Sydney Opera House|-33.8568|151.2153|20|Ópera de Sydney
+portosydney|Sydney Harbour Bridge|-33.8523|151.2108|10|Ponte da Baía de Sydney
+seul|N Seoul Tower|37.5512|126.9882|0|Torre N de Seul
+tiradentes|Palácio Tiradentes|-22.9039|-43.17388|125|Palácio Tiradentes|osm
+biblioteca|National Library of Brazil|-22.90967|-43.17538|290|Biblioteca Nacional|osm
+fortecopa|Copacabana Fort|-22.98585|-43.18474|100|Forte de Copacabana|osm
+obeliscorio|Obelisco do Rio de Janeiro|-22.9136|-43.1757|0|Obelisco da Av. Rio Branco
