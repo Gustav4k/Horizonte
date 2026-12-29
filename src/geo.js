@@ -55,3 +55,5 @@ export const sunDir = (lat, lon, utcHours, day) => { // vetor local para o sol
   return [-cd * Math.sin(ha), sl * sd + cl * cd * ch, -(cl * sd - sl * cd * ch)];
 };
 export const hash = (a, b = 0, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
+// arquivo que vem com o jogo: se faltar, a instalação está incompleta
+export async function local(f) { const r = await fetch(f); if (!r.ok) throw Error(`Falta o arquivo ${f}. Instale o jogo de novo.`); return r; }

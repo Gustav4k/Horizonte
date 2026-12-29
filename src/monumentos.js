@@ -1,7 +1,7 @@
 // Monumentos do mundo: 101 modelos comprimidos (tools/monumentos.mjs), carregados ao chegar perto e soltos ao se afastar.
 import * as THREE from 'three';
 import { MeshoptDecoder } from '../node_modules/meshoptimizer/meshopt_decoder_reference.js';
-import { R, RAD, ecef, basis, distance, invMercY } from './geo.js';
+import { local, R, RAD, ecef, basis, distance, invMercY } from './geo.js';
 import { patch } from './atmosphere.js';
 
 const PERTO = 30000, SOLTA = 40000;
@@ -29,7 +29,7 @@ export class Monumentos {
   constructor(root, world) { this.root = root; this.w = world; this.L = []; this.troca = 5000; this.m = material(); this.ray = new THREE.Raycaster(); }
   async init() {
     await MeshoptDecoder.ready;
-    this.L = (await (await fetch('data/monumentos/lista.json')).json()).map(([id, nome, la, lo, rumo, x0, x1, z0, z1, h]) => {
+    this.L = (await (await local('data/monumentos/lista.json')).json()).map(([id, nome, la, lo, rumo, x0, x1, z0, z1, h]) => {
       const lat = la * RAD, lon = lo * RAD, t = (90 - rumo) * RAD, c = Math.cos(t), s = Math.sin(t), E = basis(lat, lon), B = E.slice(); // gira o leste até o rumo da frente
       for (let i = 0; i < 3; i++) { B[i] = E[i] * c - E[6 + i] * s; B[6 + i] = E[i] * s + E[6 + i] * c; }
       return { id, nome, lat, lon, c, s, B, x0, x1, z0, z1, h };

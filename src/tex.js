@@ -1,10 +1,11 @@
 // Camadas de material feitas no TextureCraft (tools/texturas.sh): RG relevo, B rugosidade, A tom; 0,5 = neutro.
 import * as THREE from 'three';
+import { local } from './geo.js';
 export const TC = { metal: 0, manchas: 1, grao: 2, couro: 3, trama: 4, asfalto: 5, concreto: 6, areia: 7, cascalho: 8, pedra: 9, argila: 10 };
 const arr = (d, s, n) => { const t = new THREE.DataArrayTexture(d, s, s, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
 export const uTc = { value: arr(new Uint8Array([128, 128, 128, 128]), 1, 1) };
 export async function loadTex() {
-  const S = 512, b = await createImageBitmap(await (await fetch('data/texturas.webp')).blob()), n = b.height / S, g = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close();
+  const S = 512, b = await createImageBitmap(await (await local('data/texturas.webp')).blob()), n = b.height / S, g = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close();
   const s = g.getImageData(0, 0, 2 * S, S * n).data, d = new Uint8Array(S * S * n * 4); for (let y = 0, q = 0; y < S * n; y++) for (let x = 0; x < S; x++, q += 4) { const p = (y * 2 * S + x) * 4; d[q] = s[p]; d[q + 1] = s[p + 1]; d[q + 2] = s[p + 2]; d[q + 3] = s[p + S * 4]; }
   uTc.value.dispose(); uTc.value = arr(d, S, n);
 }

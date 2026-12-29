@@ -1,7 +1,7 @@
 // Planeta em tiles: imagem Sentinel-2 + relevo Terrarium, com reserva offline embutida.
 import { uTc } from "./tex.js";
 import * as THREE from 'three';
-import { R, RAD, clamp, lerp, smooth, ecef, basis, mercX, mercY, invMercY, hash, distance, despike } from './geo.js';
+import { local, R, RAD, clamp, lerp, smooth, ecef, basis, mercX, mercY, invMercY, hash, distance, despike } from './geo.js';
 import { patch, U } from './atmosphere.js';
 import { G, GROUND_GLSL } from './ground.js';
 
@@ -136,12 +136,12 @@ export class World {
     this.ready = []; this.tiles = 0; this.bytes = 0; this.onTile = null; this.onDispose = null;
   }
   async init(progress) {
-    const img = async f => createImageBitmap(await (await fetch(f)).blob());
+    const img = async f => createImageBitmap(await (await local(f)).blob());
     const [bm, night, topo] = await Promise.all(['data/earth-blue-marble.jpg', 'data/earth-night.jpg', 'data/earth-topology.png'].map(img));
     this.blue = bm; const nc = canvas2d(2048, 1024); nc.drawImage(night, 0, 0, 2048, 1024); night.close();
     const t = new THREE.CanvasTexture(nc.canvas); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; World.nightMap.value = t;
     const tc = canvas2d(2048, 1024); tc.drawImage(topo, 0, 0); const d = tc.getImageData(0, 0, 2048, 1024).data; this.topo = new Uint8Array(2048 * 1024); for (let i = 0; i < this.topo.length; i++) this.topo[i] = d[i * 4];
-    this.airports = (await (await fetch('data/airports.json')).json()).map(a => ({ id: a[0], iata: a[1], name: a[2], city: a[3], cc: a[4], lat: a[5] * RAD, lon: a[6] * RAD, elev: a[7], size: a[8], runs: a[9].map(r => {
+    this.airports = (await (await local('data/airports.json')).json()).map(a => ({ id: a[0], iata: a[1], name: a[2], city: a[3], cc: a[4], lat: a[5] * RAD, lon: a[6] * RAD, elev: a[7], size: a[8], runs: a[9].map(r => {
       const o = { a: r[0], b: r[1], lat1: r[2] * RAD, lon1: r[3] * RAD, lat2: r[4] * RAD, lon2: r[5] * RAD, w: r[6], paved: r[7], lit: r[8] }; o.len = distance(o.lat1, o.lon1, o.lat2, o.lon2); return o; }) }));
     this.cells = new Map(); for (const a of this.airports) { const k = this.cell(a.lat, a.lon); (this.cells.get(k) || this.cells.set(k, []).get(k)).push(a); }
     this.roots = []; for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) this.roots.push(this.node(2, x, y));
@@ -252,13 +252,16 @@ export class World {
   update(lat, lon, alt, speed = 0) { // chamar depois de frameAt
     this.frame++; this.now = performance.now(); this.cx = mercX(lon); this.cy = mercY(lat); this.agl = Math.max(1, alt - this.height(lat, lon)); this.horizon = Math.sqrt(2 * R * Math.max(alt, 2)) + 3000; this.draw = [];
     this.zCap = speed > 60000 ? 8 : speed > 20000 ? 9 : speed > 6000 ? 10 : speed > 2500 ? 11 : speed > 900 ? 12 : ZMAX;
-    if (this.offline && this.now - this.offT > 45000) { this.offT = this.now; this.get(SAT(2, 1, 1) + '?r=' + (this.now | 0)).then(() => { this.offline = false; this.fails = 0; this.onOffline?.(false); this.dropOffline(this.roots); }).catch(() => { }); }
+    if (this.offline && this.now - this.offT > 45000) this.tenta();
     for (const r of this.roots) this.visit(r);
     const b0 = performance.now(); while (this.ready.length && performance.now() - b0 < 3.5) { const r = this.ready.shift(); if (r.n.st === 1) this.build(r); else r.bmp.close?.(); }
     if (this.queue.length) { this.queue = this.queue.filter(n => { if (this.frame - n.used > 40) { n.st = 0; return false; } return true; }); this.queue.sort((a, b) => a.z * 2e4 + a.d - b.z * 2e4 - b.d); while (this.active < 12 && this.queue.length) { const n = this.queue.shift(); this.active++; this.load(n).finally(() => this.active--); } }
     for (const m of this.group.children) m.visible = false;
     for (const n of this.draw) { n.mesh.visible = true; this.place(n.mesh, n.c); }
     for (const c of this.caps) { if (Math.abs(lat) > 1.2 || alt > 2e5) { c.visible = true; this.place(c, c.userData.c); } }
+  }
+  tenta() { // o servidor de mapas voltou? resolve com sim ou não
+    this.offT = performance.now(); return this.get(SAT(2, 1, 1) + '?r=' + (this.offT | 0)).then(() => { if (this.offline) { this.offline = false; this.fails = 0; this.onOffline?.(false); this.dropOffline(this.roots); } return true; }, () => false);
   }
   dropOffline(list) { for (const n of list) { if (n.kids) this.dropOffline(n.kids); if (n.off && !n.kids) { this.free(n); n.st = 0; n.off = false; } } }
   find(lat, lon) { const x = mercX(lon), y = mercY(lat); let n = this.roots[clamp(x * 4 | 0, 0, 3) * 4 + clamp(y * 4 | 0, 0, 3)]; while (n.kids) { const k = n.kids[(x >= (n.x + .5) * n.s ? 1 : 0) + (y >= (n.y + .5) * n.s ? 2 : 0)]; if (k.st !== 2) break; n = k; } return n.st === 2 ? n : null; }

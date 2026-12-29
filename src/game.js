@@ -16,7 +16,7 @@ import { Cockpit } from './cabin.js';
 import { Traffic, Birds, Rings, thermal, rel } from './extras.js';
 import { plan, bestEnd, slopeOf, greatCircle } from './route.js';
 import { sunAt, moonAt, clock, zoneOf, lateAt, phaseOf, timeFor, offsetOf } from './time.js';
-import { R, RAD, DEG, air, clamp, lerp, smooth, basis, ecef, distance, bearing, destination, wrapPi, wrap360 } from './geo.js';
+import { local, R, RAD, DEG, air, clamp, lerp, smooth, basis, ecef, distance, bearing, destination, wrapPi, wrap360 } from './geo.js';
 const KT = .514444, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), T1 = V3(), T2 = V3(), T3 = V3(), Q1 = new THREE.Quaternion(), E1 = new THREE.Euler(0, 0, 0, 'YXZ');
 export const CAMS = ['cockpit', '3ª pessoa', 'asa', 'passagem', 'órbita', 'torre'];
 export const WX = {
@@ -50,7 +50,7 @@ export class Game {
   applyOpt() { const o = this.opt; const q = QUALIDADE[o.det] || QUALIDADE[1]; this.w.quality = q.relevo; this.ap.density = q.cidade; this.ap.perto = q.perto; if (this.ap.near) this.ap.near.key = -1; this.sombras = q.sombras; this.ap.marks.troca = q.monumento; this.grass.max = q.grama; this.grass.a = null; this.nuvem = q.nuvem; this.at.qualidade(q.passos, q.sombra); this.snd.vol = o.vol; this.snd.voice = o.voice; if (this.k) this.k.assist = o.assist; this.maxScale = [.7, .85, 1][o.res]; this.scale = Math.min(this.scale, this.maxScale); this.resize(); }
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.at.resize(w, h, this.scale, this.nuvem); }
   async init(progress) {
-    progress('Mapa do planeta'); await this.w.init(); progress('Materiais'); await loadTex(); progress('Casas e prédios'); this.ap.loadModels(await (await fetch('data/casas.json')).json()); progress('Monumentos'); await this.ap.marks.init(); this.byId = new Map(this.w.airports.map(a => [a.id, a])); this.w.onOffline = v => this.on('offline', v); progress('Aviões');
+    progress('Mapa do planeta'); await this.w.init(); progress('Materiais'); await loadTex(); progress('Casas e prédios'); this.ap.loadModels(await (await local('data/casas.json')).json()); progress('Monumentos'); await this.ap.marks.init(); this.byId = new Map(this.w.airports.map(a => [a.id, a])); this.w.onOffline = v => this.on('offline', v); progress('Aviões');
     this.last = performance.now(); this.r.setAnimationLoop(() => this.frame());
   }
   airport(id) { return this.byId.get(id); }
