@@ -2,6 +2,18 @@
 
 A linha **2.x** é o jogo atual, feito na Unreal Engine. A linha **1.x** é a versão leve, feita em three.js.
 
+## 2.0.2 · 29/12/2026
+- **Auroras** boreal e austral nas noites perto dos polos, com três lugares novos em **Belezas naturais**: Tromsø, Islândia e Antártida
+- Na chuva e na tempestade, o avião não some mais dentro das nuvens
+- Nuvens de chuva e de tempestade com torres, vales e vãos; antes pareciam todas iguais
+- De madrugada, acima das nuvens, agora é noite de verdade
+- Ao trocar o dia pela madrugada, o mar e o avião não ficam mais claros por alguns segundos
+- Longe do Rio, o lado do avião na sombra não fica mais preto
+- Cabine legível à noite e dentro das nuvens
+- Solo sem desenho repetido visto do alto, e geleiras brancas
+- Boeing 747-8 com a pintura da **Horizonte**
+- **Logo nova**
+
 ## 2.0.1 · 29/12/2026
 - **Atualização mais segura:** o jogo confere o SHA-512 do instalador antes de oferecer a instalação e apaga o arquivo se não bater. A 2.0.0 confere só o tamanho
 - Na primeira abertura, o jogo já mostra a aula **Primeiro voo**
