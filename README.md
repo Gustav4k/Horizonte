@@ -9,7 +9,7 @@
 [![Testes](https://github.com/Gustav4k/Horizonte/actions/workflows/ci.yml/badge.svg)](https://github.com/Gustav4k/Horizonte/actions/workflows/ci.yml)
 [![Versão](https://img.shields.io/github/v/release/Gustav4k/Horizonte?label=vers%C3%A3o)](https://github.com/Gustav4k/Horizonte/releases/latest)
 
-[**Baixar a 2.0.0**](https://github.com/Gustav4k/Horizonte/releases/tag/v2.0.0) (1,85 GB) · [**Baixar a versão leve**](https://github.com/Gustav4k/Horizonte/releases/tag/v1.2.0) (148 MB) · [Página do jogo](https://gustav4k.github.io/Horizonte/)
+[**Baixar a 2.0.1**](https://github.com/Gustav4k/Horizonte/releases/tag/v2.0.1) (1,70 GB) · [**Baixar a versão leve**](https://github.com/Gustav4k/Horizonte/releases/tag/v1.2.0) (148 MB) · [Página do jogo](https://gustav4k.github.io/Horizonte/)
 
 </div>
 
@@ -17,10 +17,10 @@ Escolha uma de 36 aeronaves, do 14-Bis ao SR-71, e voe para qualquer lugar da Te
 
 ## Qual versão baixar
 
-| | **2.0.0 · atual** | **1.2.0 · leve** |
+| | **2.0.1 · atual** | **1.2.0 · leve** |
 |---|---|---|
 | Feita em | Unreal Engine 5.8 | three.js e Electron |
-| Download | 1,85 GB | 148 MB |
+| Download | 1,70 GB | 148 MB |
 | Para quem | tem placa de vídeo dedicada | quer experimentar rápido ou tem um PC mais simples |
 | Situação | recebe as novidades | recebe só correções |
 | Código | [`unreal/`](unreal) | `src/`, `app/` e `main.cjs` |
