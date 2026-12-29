@@ -1,6 +1,7 @@
 #include "Mundo.h"
 #include "Async/Async.h"
 #include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
@@ -304,7 +305,7 @@ void AMundo::Tick(float Dt)
 	Plantar(); Quedas(); Recifes();
 	for (int32 I = 0; I < Aeroportos.Num(); I++) { const double D = FVector::Dist2D(Aeroportos[I].Ini, Foco); if (D < 6e6 && !Pistas.Contains(I)) { Pista(Aeroportos[I]); Patio(I); } else if (D > 9e6) if (auto* Q = Pistas.Find(I)) { if (*Q) { TArray<USceneComponent*> Fi; (*Q)->GetChildrenComponents(true, Fi); for (auto* X : Fi) X->DestroyComponent(); (*Q)->DestroyComponent(); } Pistas.Remove(I); } }
 	// o céu e o mar acompanham: sem isto, longe do Rio a câmera ficaria acima da atmosfera e fora da água
-	if (FVector2D::Distance(CeuEm, FVector2D(Foco)) > 200000) { CeuEm = FVector2D(Foco); for (TObjectIterator<USkyAtmosphereComponent> I; I; ++I) if (I->GetWorld() == GetWorld()) I->SetWorldLocation(FVector(CeuEm, 0)); }
+	if (FVector2D::Distance(CeuEm, FVector2D(Foco)) > 200000) { CeuEm = FVector2D(Foco); for (TObjectIterator<USkyAtmosphereComponent> I; I; ++I) if (I->GetWorld() == GetWorld()) I->SetWorldLocation(FVector(CeuEm, 0)); for (TObjectIterator<USkyLightComponent> I; I; ++I) if (I->GetWorld() == GetWorld()) I->SetWorldLocation(FVector(CeuEm, 50000)); /* fora do ar do planeta ela mede tudo preto */ }
 	{ static const float Mi = [] { float V = .1f; FParse::Value(FCommandLine::Get(), TEXT("HzAr="), V); return V; }(); const float Ar = FMath::Lerp(1.f, Mi, float(FMath::SmoothStep(100000., 700000., Foco.Z))); if (FMath::Abs(Ar - ArEm) > .01f) { ArEm = Ar; for (TObjectIterator<USkyAtmosphereComponent> I; I; ++I) if (I->GetWorld() == GetWorld()) I->SetAerialPespectiveViewDistanceScale(Ar); } } // visto do alto, o azul do ar cobria a terra inteira
 	{ // a base das nuvens fica acima do chão da região: numa cordilheira elas atravessavam a mata
 		double So = 0; int32 Nc = 0; for (int32 I = 0; I < 9; I++) if (const auto H = Chao(FVector(Foco.X + (I % 3 - 1) * 9e5, Foco.Y + (I / 3 - 1) * 9e5, 0)); H.IsSet()) { So += FMath::Max(0., *H); Nc++; }

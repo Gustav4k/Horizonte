@@ -744,8 +744,9 @@ void AAviao::Tick(float Dt)
 	Gira = bHangar ? 0 : FMath::FInterpTo(Gira, !bLigado ? (F.Paira ? .5 : 0) : bSolo ? .35 + .65 * Motor : 1, Dt, 1.5); for (auto& X : Giros) { X.Ang = FMath::Fmod(X.Ang + FMath::DegreesToRadians(X.Vel * Gira * Dt), 2 * PI); const bool bRotor = X.Eixo.Z > .5; X.C->SetRelativeRotation((bRotor ? FQuat(FVector::RightVector, Cabo * .05) * FQuat(FVector::ForwardVector, -Asa * .05) : FQuat::Identity) * FQuat(X.Eixo, X.Ang)); } // o disco do rotor inclina com o manche
 	Aviso = FMath::Max(0., Aviso - Dt); Mundo->Foco = GetActorLocation(); static const double Alc[] = { 1.3, 1.6, 2, 2.6 }; Mundo->Alcance = Alc[Qualidade];
 	if (MatChama) MatChama->SetScalarParameterValue(TEXT("Forca"), RaioChama[0].X > RaioChama[0].Y * 1.2 ? Fo * .1f : Fo);
+	{ static bool bViu = false; const bool bAu = Visual->Aurora > .3 && Visual->CeuAberto() && !bHangar && !bMenu; if (bAu && !bViu) Avisar(Mundo->LatLon(GetActorLocation()).X > 0 ? TEXT("Aurora boreal no céu") : TEXT("Aurora austral no céu"), 6); if (!bMenu) bViu = bAu || bViu && Visual->Aurora > .1; }
 	{ const double Tl = GetWorld()->TimeSeconds; const bool bVe = bLuzes && Bateu <= 0 && !bHangar, bFr = bFarois && Bateu <= 0 && !bHangar && (TremBaixado() || Visual->LuzCasco > 0); for (const FLuzNav& X : Navs) X.C->SetVisibility(bVe && (X.Pisca == 0 || X.Pisca == 3 && bFr || X.Pisca == 1 && FMath::Fmod(Tl, 1.2) < .07 || X.Pisca == 2 && FMath::Fmod(Tl + .5, 1.1) < .16)); if (Farol) Farol->SetVisibility(bFr); for (int32 I = 0; I < LuzCasco.Num(); I++) { const bool bL = bVe && Visual->LuzCasco > 0; if (LuzCasco[I]->IsVisible() != bL) LuzCasco[I]->SetVisibility(bL); if (bL) LuzCasco[I]->SetIntensity(Visual->LuzCasco * FMath::Square(FMath::Max(1., LuzDist[I]))); } }
-	Fumaca(Dt); Sons(Dt); Barreira(Dt); Camera(Dt);
+	Fumaca(Dt); Sons(Dt); Barreira(Dt); if (!Filmar()) Camera(Dt);
 }
 
 // -HzPouso: decola e pousa sozinho com cada aeronave, usando só os comandos do jogador. Acelerado 60 vezes; com -HzReal, uma só em tempo normal e com fotos.
@@ -811,6 +812,13 @@ void AAviao::Teste(float Dt)
 		if (F.Id != Frota[N].Id) Montar(Frota[N].Id); Olhar = ModoCam == 0 ? FVector2D(0, -5) : FVector2D(-152, -8); Asa = Leme = 1; Cabo = .7; Flaps = FlapT = F.TemFlap; TremT = .6; bTrem = true; bFreio = true; SplT = 1; Motor = .5;
 		if (Foto == N && T - 6 - N * 1.1 > .8) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/p%02d.png"), Foto++), false, false); return;
 	}
+	static const TArray<FString> Cenas = [] { FString C; TArray<FString> R; FParse::Value(FCommandLine::Get(), TEXT("HzCenas="), C); C.ParseIntoArray(R, TEXT("/")); return R; }(); if (Cenas.Num()) // -HzCenas=clima:hora:metros:lado:alto[:variável=valor]/... com -HzEm: uma foto de cada céu, sem reabrir o jogo
+	{
+		const int32 N = T < 6 ? -1 : int32((T - 6) / 4); if (N < 0) return; if (N >= Cenas.Num()) { FPlatformMisc::RequestExit(false); return; }
+		TArray<FString> V; Cenas[N].ParseIntoArray(V, TEXT(":")); check(V.Num() > 4); if (Fase != N) { Fase = N; Quadros.Reset(); Visual->Escolher(0, FCString::Atoi(*V[0]), FCString::Atoi(*V[1])); FVector P = GetActorLocation(); P.Z = FCString::Atod(*V[2]) * 100; SetActorLocation(P); if (V.Num() > 5) GEngine->Exec(GetWorld(), *V[5].Replace(TEXT("="), TEXT(" "))); }
+		Olhar = FVector2D(FCString::Atod(*V[3]), FCString::Atod(*V[4])); if (Foto == N && T - 10 - N * 4 > -.4) { double S = 0; for (int32 I = Quadros.Num() / 2; I < Quadros.Num(); I++) S += Quadros[I]; UE_LOG(LogTemp, Display, TEXT("HZ cena %02d %s: %.2f ms"), N, *Cenas[N], S / FMath::Max(1, Quadros.Num() - Quadros.Num() / 2)); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/c%02d.png"), Foto++), false, false); }
+		return;
+	}
 	int32 QualMenu = 0; if (FParse::Value(FCommandLine::Get(), TEXT("HzMenu="), QualMenu) && T > 6) // -HzMenu=0: uma foto de cada aba, depois mexe em todas as escolhas
 	{
 		if (!bMenu) Menu(true); const int32 N = int32((T - 6) / 1.5); Aba = FMath::Min(N, 6); if (N == 3) bTeclasControle = QualMenu > 0; if (Foto == N && N < 7 && T - 6 - N * 1.5 > 1.1) { Item = FMath::Min(1, Itens().Num() - 1); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), true, false); }
@@ -854,7 +862,7 @@ TArray<AAviao::FItem> AAviao::Itens()
 	{
 		Botao(TEXT("Continuar"), [] {}); Botao(bHangar ? TEXT("Voar") : TEXT("Recomeçar"), [this] { Repetir(); }); if (!bHangar) { Botao(Pil.Modo ? TEXT("Assumir o comando") : TEXT("Passar ao copiloto"), [this] { Copiloto(Pil.Modo == 0); }); Botao(TEXT("Voltar ao hangar"), [this] { Hangar(); }); }
 		Escolha(TEXT("Começar"), { TEXT("Na pista"), TEXT("Na final"), TEXT("No ar") }, Comeco); if (Pistas.Num()) { Lugares(TEXT("Aeroporto de partida"), Pista, false); Lugares(TEXT("Destino"), Destino, true); }
-		FItem Bz{ TEXT("Belezas naturais"), { TEXT("Escolher") }, Beleza + 1, [this](int32 O) { Beleza = O - 1; } }; for (const FBeleza& X : Mundo->Belezas) Bz.Ops.Add(X.Nome); L.Add(Bz); if (Mundo->Belezas.IsValidIndex(Beleza)) Botao(TEXT("Voar até lá"), [this] { Comeco = 2; Repetir(); });
+		FItem Bz{ TEXT("Belezas naturais"), { TEXT("Escolher") }, Beleza + 1, [this](int32 O) { Beleza = O - 1; } }; for (const FBeleza& X : Mundo->Belezas) Bz.Ops.Add(X.Nome); L.Add(Bz); if (Mundo->Belezas.IsValidIndex(Beleza)) Botao(TEXT("Voar até lá"), [this] { Comeco = 2; if (Mundo->Belezas[Beleza].Nome.StartsWith(TEXT("Aurora"))) Escolhe(2, 8); /* de dia não há aurora */ Repetir(); });
 		if (Atualiza::Nova.Len()) L.Add({ Atualiza::Parte < 0 ? FString::Printf(TEXT("Baixar versão %s (%.1f GB)"), *Atualiza::Nova, Atualiza::Bytes / 1e9) : Atualiza::Parte > 100 ? FString::Printf(TEXT("Instalar %s e reiniciar"), *Atualiza::Nova) : Atualiza::Parte == 100 ? FString::Printf(TEXT("Conferindo %s"), *Atualiza::Nova) : FString::Printf(TEXT("Baixando %s: %d%%"), *Atualiza::Nova, Atualiza::Parte), {}, 0, [this](int32) { if (Atualiza::Parte < 0) Atualiza::Baixa(); else if (Atualiza::Parte > 100 && Atualiza::Instala()) { Guardar(false); UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false); } } });
 		L.Add({ TEXT("Sair do jogo"), {}, 0, [this](int32) { Guardar(false); UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false); } });
 	}

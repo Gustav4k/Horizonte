@@ -5,6 +5,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -88,7 +89,7 @@ void UVisuais::BeginPlay()
 	Super::BeginPlay(); auto* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Visual.M_Visual")); auto* Cam = GetOwner()->FindComponentByClass<UCameraComponent>();
 	if (!M || !Cam) { UE_LOG(LogTemp, Error, TEXT("HZ sem M_Visual ou câmera")); return; }
 	Lente = UMaterialInstanceDynamic::Create(M, this); Cam->PostProcessSettings.AddBlendable(Lente, 0);
-	if (auto* N = Acha<UVolumetricCloudComponent>(GetWorld())) if (auto* Mn = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Nuvem.M_Nuvem"))) { Nuvem = UMaterialInstanceDynamic::Create(Mn, this); N->SetMaterial(Nuvem); N->SetLayerHeight(3.2f); N->SetViewSampleCountScale(2.5f); /* a altura do volume de nuvens.py */ }
+	if (auto* N = Acha<UVolumetricCloudComponent>(GetWorld())) if (auto* Mn = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Nuvem.M_Nuvem"))) { Camada = N; Nuvem = UMaterialInstanceDynamic::Create(Mn, this); N->SetMaterial(Nuvem); N->SetLayerHeight(3.2f); N->SetViewSampleCountScale(2.5f); /* a altura do volume de nuvens.py */ }
 	if (FParse::Value(FCommandLine::Get(), TEXT("HzVisual="), Qual)) Qual = FMath::Clamp(Qual, 0, int32(UE_ARRAY_COUNT(Tabela)) - 1);
 	FParse::Value(FCommandLine::Get(), TEXT("HzClima="), Clima); FParse::Value(FCommandLine::Get(), TEXT("HzHora="), Hora); Clima = FMath::Clamp(Clima, 0, int32(UE_ARRAY_COUNT(Climas)) - 1); Hora = FMath::Clamp(Hora, 0, int32(UE_ARRAY_COUNT(Horas)) - 1);
 	Aplicar();
@@ -103,7 +104,12 @@ void UVisuais::TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunct
 {
 	Super::TickComponent(Dt, Tipo, Fn);
 	if (Abobada && Abobada->IsVisible()) if (const auto* Cv = UGameplayStatics::GetPlayerCameraManager(this, 0)) Abobada->SetWorldLocation(Cv->GetCameraLocation());
-	Altura(false); Raios(Dt);
+	Altura(false); Raios(Dt); Boreal();
+	if (const auto* Cv = UGameplayStatics::GetPlayerCameraManager(this, 0)) if (Camada) // dentro da nuvem, o ar até a aeronave fica limpo: 80 m de vapor escondiam um A380
+	{
+		const FBoxSphereBounds B = GetOwner()->GetRootComponent()->Bounds; const float Km = FMath::Min(400., (FVector::Dist(Cv->GetCameraLocation(), B.Origin) + B.SphereRadius) / 100) / 1000; if (FMath::Abs(Km - Camada->TracingStartDistanceFromCamera) > .005f) Camada->SetTracingStartDistanceFromCamera(Km);
+	}
+
 	if (Chuva > 0 && (Troveja -= Dt) < 0) { if (auto* S = GetOwner()->FindComponentByClass<USom>()) S->Estronda(false, FMath::FRandRange(0., bRaios ? .8 : .25), 0); Troveja = bRaios ? FMath::FRandRange(7., 18.) : FMath::FRandRange(25., 60.); } // trovão de raio que ninguém viu
 	if (Troca < 0) return; const double Antes = Troca; Troca += FMath::Min(Dt, .05f);
 	auto* C = UGameplayStatics::GetPlayerCameraManager(this, 0); if (Antes < Escurece && Troca >= Escurece) { Aplicar(); if (C) C->SetGameCameraCutThisFrame(); }
@@ -114,9 +120,20 @@ void UVisuais::Altura(bool bJa)
 {
 	if (bJa) Acima = -1; // se a câmera ou o mundo ainda não nasceram, o próximo quadro aplica
 	const auto* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0); const auto* M = Acha<AMundo>(GetWorld()); auto* Cm = GetOwner()->FindComponentByClass<UCameraComponent>(); if (!Cam || !M || !Cm || !Lente) return;
-	const double Teto = M->BaseNuvem + 3.2 * (.17 + 1.4 * (.16 + .22 * Tempesta)), A = SolCheio > SolBaixo || Chuva > 0 ? FMath::SmoothStep(Teto - .7, Teto, Cam->GetCameraLocation().Z / 1e5) : 0; /* km; o mesmo manto de M_Nuvem */ if (FMath::Abs(A - Acima) < .01) return;
+	const double Teto = M->BaseNuvem + 3.2 * (.17 + 1.4 * (.16 + .22 * Tempesta)), A = SolCheio > SolBaixo || Chuva > 0 || bNoite && Clima != 1 ? FMath::SmoothStep(Teto - .7, Teto, Cam->GetCameraLocation().Z / 1e5) : 0; /* km; o mesmo manto de M_Nuvem */ if (FMath::Abs(A - Acima) < .01) return;
 	Acima = A; Lente->SetScalarParameterValue(TEXT("Chuva"), Chovendo()); Cm->PostProcessSettings.WeightedBlendables.Array.Last().Weight = bLente || Chovendo() > .01 ? 1 : 0; // no Natural a passada nem roda
-	Ev = FMath::Lerp(EvBase, FMath::Max(EvBase, 0.), A); Cm->PostProcessSettings.AutoExposureBias = Ev; if (auto* S = Acha<UDirectionalLightComponent>(GetWorld())) S->SetIntensity(FMath::Lerp(SolBaixo, SolCheio, A * A));
+	EvMin = FMath::Lerp(OlhoBaixo, OlhoAlto, A); Ev = FMath::Lerp(EvBase, EvAlto, A); LuzCasco = bNoite || LuzCasco > 0 ? .8 * FMath::Pow(2., EvMin - Ev) : 0; /* a luz do casco acompanha a exposição */ Cm->PostProcessSettings.AutoExposureBias = Ev; if (auto* S = Acha<UDirectionalLightComponent>(GetWorld())) S->SetIntensity(FMath::Lerp(SolBaixo, bNoite ? SolCheio * .6 : SolCheio, A * A)); /* o mar de nuvens ao luar é escuro: com a lua cheia do jogo ele parecia dia */
+}
+
+// Aurora: só de noite e perto do oval que cerca cada polo magnético. Sempre há um véu; a cada um ou dois minutos ela explode e a borda de baixo fica rosa.
+void UVisuais::Boreal()
+{
+	Aurora = 0; const auto* Cv = UGameplayStatics::GetPlayerCameraManager(this, 0); if (!Cv || !MatCeu || !Abobada || !Abobada->IsVisible()) return;
+	const FVector2D L = AMundo::LatLon(Cv->GetCameraLocation()); const double La = FMath::DegreesToRadians(L.X), Dl = FMath::DegreesToRadians(-72.7 - L.Y), Lp = FMath::DegreesToRadians(80.7), Mag = FMath::RadiansToDegrees(FMath::Asin(FMath::Sin(La) * FMath::Sin(Lp) + FMath::Cos(La) * FMath::Cos(Lp) * FMath::Cos(Dl))), S = Mag < 0 ? -1 : 1;
+	const FVector2D P = FVector2D(FMath::Sin(Dl) * FMath::Cos(Lp), -(FMath::Cos(La) * FMath::Sin(Lp) - FMath::Sin(La) * FMath::Cos(Lp) * FMath::Cos(Dl))).GetSafeNormal() * S; // x leste, y sul
+	Aurora = Noturno * FMath::SmoothStep(52., 60., Mag * S) * (.45 + .85 * FMath::SmoothStep(-.1, .45, double(FMath::PerlinNoise1D(GetWorld()->TimeSeconds / 38 + .35))));
+	MatCeu->SetScalarParameterValue(TEXT("Aurora"), Aurora); MatCeu->SetVectorParameterValue(TEXT("Polo"), FLinearColor(P.X, P.Y, Mag * S - 66, 0));
+	if (auto* C = Acha<USkyLightComponent>(GetWorld())) if (const FLinearColor Cor = FMath::Lerp(FLinearColor::White, FLinearColor(.45f, 1, .62f), FMath::Min(1., Aurora) * .8); !C->GetLightColor().Equals(Cor, .02f)) C->SetLightColor(Cor); // o chão e o casco pegam o verde do céu
 }
 
 void UVisuais::Cair()
@@ -155,14 +172,15 @@ void UVisuais::Aplicar()
 		FHora H = Horas[Hora]; if (Hora == 1) { const FVector2D S = SolAgora(); const bool bCedo = S.Y < 180; H = Horas[S.X > 12 ? (bCedo ? 3 : 4) : S.X > -1 ? (bCedo ? 2 : 5) : S.X > -9 ? 6 : bCedo && S.X < -20 ? 8 : 7]; if (S.X > -9) { H.Alt = S.X > -1 ? FMath::Max(2., S.X) : FMath::Max(-5., S.X); H.Az = S.Y; } }
 		V.SolAlt = H.Alt; Az = H.Az; V.SolLux = H.Lux; V.SolCor = H.Cor; V.Azul = H.Azul; V.Poeira = H.Poeira; V.Ozonio = H.Ozonio; V.EvMin = H.EvMin; V.EvMax = H.EvMax; V.Ev = H.Ev; V.Estrelas = H.Estrelas; V.Clima.G = H.Luzes;
 	}
-	SolCheio = V.SolLux; const bool bNoite = V.Estrelas > .3f && V.SolLux < 3000; if (Hora > 1 && Hora < 6) V.Estrelas = 0;
+	SolCheio = V.SolLux; bNoite = V.Estrelas > .3f && V.SolLux < 3000; if (Hora > 1 && Hora < 6) V.Estrelas = 0;
+	OlhoAlto = V.EvMin; EvAlto = V.Ev;
 	if (Clima)
 	{
 		const FClima& C = Climas[Clima]; V.Cobertura = C.Cobertura; V.Densidade = C.Densidade; V.Tempestade = C.Tempestade; V.Neblina = C.Neblina; V.NeblinaQueda = C.Queda; V.NeblinaInicio = C.Inicio; V.SolLux *= bNoite ? FMath::Max(C.Lux, .45f) : C.Lux; V.Chuva = C.Chuva; V.Clima.R = C.Molhado; V.Sat *= C.Sat;
 		if (C.Lux < 1) { V.EvMin = FMath::Max(bNoite ? 4.f : 6.5f, V.EvMin - (bNoite ? 3.f : 1.5f)); V.Ev -= bNoite ? (C.bRaios ? .9f : .4f) : C.bRaios ? 1.75f : .75f; /* tempestade é escura; de noite o olho se acostuma e ainda separa céu, nuvem e chão */ V.Raios = 0; if (V.Clima.G == 0) V.Clima.G = C.Lux < .2f ? 1 : 0; }
 	}
 	LuzCasco = bNoite || V.Estrelas > 0 ? .8 * FMath::Pow(2.f, V.EvMin) : 0; /* acompanha o olho: acostumado ao escuro, precisa de menos luz */
-	EvMin = V.EvMin; EvMax = V.EvMax; EvBase = Ev = V.Ev; SolBaixo = V.SolLux; Tempesta = V.Tempestade; Chuva = V.Chuva; bLente = V.Desenho + V.Risco > 0;
+	OlhoBaixo = EvMin = V.EvMin; EvMax = V.EvMax; if (!bNoite) { OlhoAlto = EvMin; EvAlto = FMath::Max(V.Ev, 0.f); } EvBase = Ev = V.Ev; SolBaixo = V.SolLux; Tempesta = V.Tempestade; Chuva = V.Chuva; bLente = V.Desenho + V.Risco > 0;
 	if (auto* S = Acha<UDirectionalLightComponent>(W)) { FRotator R = S->GetComponentRotation(); R.Pitch = -V.SolAlt; const double Ar = FMath::DegreesToRadians(Az); R.Yaw = FMath::RadiansToDegrees(FMath::Atan2(FMath::Cos(Ar), -FMath::Sin(Ar))); S->SetWorldRotation(R); S->SetIntensity(V.SolLux); S->bCastCloudShadows = V.Cobertura > 0; S->CloudShadowExtent = 40; S->CloudShadowStrength = bNoite ? .55f : 1; S->MarkRenderStateDirty(); /* céu fechado barra o sol: some a sombra dura no chão */ S->SetLightColor(V.SolCor); S->SetEnableLightShaftBloom(V.Raios > 0); S->SetBloomScale(V.Raios); S->SetBloomTint(FColor(255, 214, 160)); }
 	if (auto* A = Acha<USkyAtmosphereComponent>(W)) { A->SetRayleighScatteringScale(V.Azul); A->SetMieScatteringScale(V.Poeira); A->SetOtherAbsorptionScale(V.Ozonio); }
 	if (auto* N = Acha<UExponentialHeightFogComponent>(W)) { N->SetFogDensity(V.Neblina); N->SetFogHeightFalloff(V.NeblinaQueda); N->SetStartDistance(V.NeblinaInicio); }
@@ -178,6 +196,7 @@ void UVisuais::Aplicar()
 	}
 	if (Abobada) { Abobada->SetVisibility(V.Estrelas > 0); const double Ar = FMath::DegreesToRadians(Az), Al = FMath::DegreesToRadians(V.SolAlt); MatCeu->SetScalarParameterValue(TEXT("Estrelas"), V.Estrelas); MatCeu->SetScalarParameterValue(TEXT("Lua"), bNoite); MatCeu->SetVectorParameterValue(TEXT("LuaD"), FLinearColor(FMath::Sin(Ar) * FMath::Cos(Al), -FMath::Cos(Ar) * FMath::Cos(Al), FMath::Sin(Al))); }
 	Lente->SetScalarParameterValue(TEXT("Desenho"), V.Desenho); Lente->SetScalarParameterValue(TEXT("Risco"), V.Risco);
+	Noturno = FMath::Clamp(V.Estrelas, 0.f, 1.f); if (Noturno <= 0) if (auto* C = Acha<USkyLightComponent>(GetWorld())) C->SetLightColor(FLinearColor::White);
 	Altura(true);
 	UE_LOG(LogTemp, Display, TEXT("HZ visual %d %s"), Qual, V.Nome);
 }

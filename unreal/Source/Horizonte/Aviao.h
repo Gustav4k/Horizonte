@@ -139,6 +139,7 @@ private:
 	void Ventar(float Dt);
 	FVector VentoEm(const FVector& P) const;
 	void Camera(float Dt);
+	bool Filmar(); // Filme.cpp
 	void Teste(float Dt);
 	double Inclinacao() const;
 	UStaticMeshComponent* Peca(const FString& Caminho);
