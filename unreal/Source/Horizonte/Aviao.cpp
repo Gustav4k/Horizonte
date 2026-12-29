@@ -201,6 +201,7 @@ void AAviao::BeginPlay()
 	if (FParse::Value(FCommandLine::Get(), TEXT("HzVento="), VentoFixo)) VentoForca = VentoFixo;
 	if (const auto J = Json(TEXT("mapa/sons"))) for (const auto& X : J->Values) TiposSom.Add(FString(X.Key), X.Value->AsString()); else UE_LOG(LogTemp, Error, TEXT("HZ sem mapa/sons.json"));
 	bCopiloto = FParse::Param(FCommandLine::Get(), TEXT("HzCopiloto")); FParse::Value(FCommandLine::Get(), TEXT("HzCam="), ModoCam); bMapa = FParse::Value(FCommandLine::Get(), TEXT("HzMapa="), MapaKm); bFumaca = FParse::Param(FCommandLine::Get(), TEXT("HzFumaca")); bRobo = bCopiloto || FParse::Param(FCommandLine::Get(), TEXT("HzPouso")); const bool bVerHangar = FParse::Param(FCommandLine::Get(), TEXT("HzHangar")); if (bRobo || bVerHangar) bTeste = true;
+	bEstreia = FParse::Param(FCommandLine::Get(), TEXT("HzEstreia")) || !bTeste && !bParado && !GConfig->DoesSectionExist(TEXT("Horizonte"), GGameUserSettingsIni); // nada guardado ainda: primeira vez da pessoa
 	Guardar(true); int32 Q0 = 0; if (FParse::Value(FCommandLine::Get(), TEXT("HzQualidade="), Q0)) Qualidade = FMath::Clamp(Q0, 0, 3); Graficos();
 	Montar(Aeronave); Caixa->Start(); { FString Sg; if (FParse::Value(FCommandLine::Get(), TEXT("HzPista="), Sg)) { Pista = FMath::Max(0, Pistas.IndexOfByPredicate([&](const FPista& Q) { return Q.Sigla == Sg; })); } int32 Ds = -1; if (FParse::Value(FCommandLine::Get(), TEXT("HzDesafio="), Ds) && Desafios().IsValidIndex(Ds)) return Desafiar(Ds); }
 	if ((UE_BUILD_SHIPPING && !bTeste) || FParse::Param(FCommandLine::Get(), TEXT("HzAtualiza"))) Atualiza::Procura();
@@ -727,7 +728,7 @@ void AAviao::Teclas()
 
 void AAviao::Tick(float Dt)
 {
-	Super::Tick(Dt); if (Dt <= 0) return; if (Atualiza::bAviso) { Atualiza::bAviso = false; Avisar(Atualiza::Parte > 100 ? FString::Printf(TEXT("Versão %s pronta: instale pelo menu (Esc)"), *Atualiza::Nova) : FString::Printf(TEXT("Versão %s disponível: baixe pelo menu (Esc)"), *Atualiza::Nova), 8); } static const bool bTeclas = FParse::Param(FCommandLine::Get(), TEXT("HzTeclas")); if (bTeclas) Teclas(); if (bMenu) { if (!bTeste) Comandos(Dt); if (bTeste) Teste(Dt); return; } /* em pausa: só o mar e as nuvens seguem */ Ventar(Dt);
+	Super::Tick(Dt); if (Dt <= 0) return; if (static float Chega = 1; bEstreia && bHangar && Chega > 0 && (Chega -= Dt) <= 0) { Menu(true); Aba = 6; } /* o menu pausa tudo: antes disso a câmera ainda não está no lugar */ if (Atualiza::bAviso) { Atualiza::bAviso = false; Avisar(Atualiza::Parte > 100 ? FString::Printf(TEXT("Versão %s pronta: instale pelo menu (Esc)"), *Atualiza::Nova) : FString::Printf(TEXT("Versão %s disponível: baixe pelo menu (Esc)"), *Atualiza::Nova), 8); } static const bool bTeclas = FParse::Param(FCommandLine::Get(), TEXT("HzTeclas")); if (bTeclas) Teclas(); if (bMenu) { if (!bTeste) Comandos(Dt); if (bTeste) Teste(Dt); return; } /* em pausa: só o mar e as nuvens seguem */ Ventar(Dt);
 	if (Bateu > 0) { Bateu -= Dt; if (Bateu <= 0) Repetir(); }
 	else
 	{
@@ -797,7 +798,7 @@ void AAviao::Teste(float Dt)
 	if (bHangar) // -HzHangar: seis aeronaves de tamanhos diferentes
 	{
 		static const TCHAR* Ver[] = { TEXT("c172"), TEXT("a380"), TEXT("darkstar"), TEXT("r44"), TEXT("f22"), TEXT("concorde") }; const int32 N = int32((T - 7) / 2.5); if (T < 7) return; if (N < 6 && N + 100 > Fase) { Fase = N + 100; const int32 I = Frota.IndexOfByPredicate([&](const FVaga& X) { return X.Id == Ver[N]; }); Trocar(I - Qual); Olhar = FVector2D(-48 + N * 14, 0); }
-		if (N < 6 && Foto == N && FMath::Fmod(T - 7, 2.5) > 2) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), false, false); if (N >= 7) T = 1e6;
+		if (N < 6 && Foto == N && FMath::Fmod(T - 7, 2.5) > 2) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), bEstreia, false); if (N >= 7) T = 1e6;
 	}
 	static const bool bAnima = FParse::Param(FCommandLine::Get(), TEXT("HzAnima")); if (bAnima) // -HzAnima com -HzEm: neutro, flaps, trem no meio do curso, curva, cabrada com leme, freios
 	{
@@ -854,7 +855,7 @@ TArray<AAviao::FItem> AAviao::Itens()
 		Botao(TEXT("Continuar"), [] {}); Botao(bHangar ? TEXT("Voar") : TEXT("Recomeçar"), [this] { Repetir(); }); if (!bHangar) { Botao(Pil.Modo ? TEXT("Assumir o comando") : TEXT("Passar ao copiloto"), [this] { Copiloto(Pil.Modo == 0); }); Botao(TEXT("Voltar ao hangar"), [this] { Hangar(); }); }
 		Escolha(TEXT("Começar"), { TEXT("Na pista"), TEXT("Na final"), TEXT("No ar") }, Comeco); if (Pistas.Num()) { Lugares(TEXT("Aeroporto de partida"), Pista, false); Lugares(TEXT("Destino"), Destino, true); }
 		FItem Bz{ TEXT("Belezas naturais"), { TEXT("Escolher") }, Beleza + 1, [this](int32 O) { Beleza = O - 1; } }; for (const FBeleza& X : Mundo->Belezas) Bz.Ops.Add(X.Nome); L.Add(Bz); if (Mundo->Belezas.IsValidIndex(Beleza)) Botao(TEXT("Voar até lá"), [this] { Comeco = 2; Repetir(); });
-		if (Atualiza::Nova.Len()) L.Add({ Atualiza::Parte < 0 ? FString::Printf(TEXT("Baixar versão %s (%.1f GB)"), *Atualiza::Nova, Atualiza::Bytes / 1e9) : Atualiza::Parte > 100 ? FString::Printf(TEXT("Instalar %s e reiniciar"), *Atualiza::Nova) : FString::Printf(TEXT("Baixando %s: %d%%"), *Atualiza::Nova, Atualiza::Parte), {}, 0, [this](int32) { if (Atualiza::Parte < 0) Atualiza::Baixa(); else if (Atualiza::Parte > 100 && Atualiza::Instala()) { Guardar(false); UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false); } } });
+		if (Atualiza::Nova.Len()) L.Add({ Atualiza::Parte < 0 ? FString::Printf(TEXT("Baixar versão %s (%.1f GB)"), *Atualiza::Nova, Atualiza::Bytes / 1e9) : Atualiza::Parte > 100 ? FString::Printf(TEXT("Instalar %s e reiniciar"), *Atualiza::Nova) : Atualiza::Parte == 100 ? FString::Printf(TEXT("Conferindo %s"), *Atualiza::Nova) : FString::Printf(TEXT("Baixando %s: %d%%"), *Atualiza::Nova, Atualiza::Parte), {}, 0, [this](int32) { if (Atualiza::Parte < 0) Atualiza::Baixa(); else if (Atualiza::Parte > 100 && Atualiza::Instala()) { Guardar(false); UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false); } } });
 		L.Add({ TEXT("Sair do jogo"), {}, 0, [this](int32) { Guardar(false); UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false); } });
 	}
 	else if (Aba == 1)
@@ -1104,7 +1105,7 @@ void APainel::DesenhaMenu(const AAviao* A, float E)
 	}
 	if (A->Aba == 4) { Y += 8 * E; Linhas({ TEXT("Imagens: Sentinel-2 cloudless, por EOX IT Services GmbH (dados Copernicus Sentinel modificados)."), TEXT("Relevo: Terrain Tiles na AWS. Ruas, prédios e monumentos: © colaboradores do OpenStreetMap (ODbL)."), TEXT("Vegetação: biomas do RESOLVE Ecoregions 2017 (CC BY 4.0), ecoregions.world."), TEXT("Feito com a Unreal Engine.") }, 15.5f); }
 	if (A->Aba == 5) { Y += 8 * E; Rotulo(C, FString::Printf(TEXT("Peso %s kg    Estol %.0f kt    Decola com %.0f kt"), *Milhar(A->F.Massa), A->F.Vs / Nos, A->F.VRodar() / Nos), 19 * E, Branco, X0, Y + 14 * E, 0); }
-	if (A->Aba == 6) { Y += 12 * E; Rotulo(C, AAviao::Desafios()[Q].Desc, 19 * E, Branco, X0, Y + 14 * E, 0); }
+	if (A->Aba == 6) { Y += 12 * E; Rotulo(C, AAviao::Desafios()[Q].Desc, 19 * E, Branco, X0, Y + 14 * E, 0); if (A->bEstreia) Rotulo(C, TEXT("Primeira vez? Comece pelo Primeiro voo: em dois minutos você decola."), 19 * E, Ambar, X0, Y + 48 * E, 0); }
 	Rotulo(C, A->bControle ? TEXT("LB e RB trocam de aba.  Direcional escolhe.  A confirma.  B volta ao voo.") : TEXT("Q e E trocam de aba.  Setas ou mouse escolhem.  Enter confirma.  Esc volta."), 17 * E, Fraco, X0, C->SizeY - 36 * E, 0);
 }
 
