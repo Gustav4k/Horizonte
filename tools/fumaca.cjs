@@ -1,7 +1,8 @@
 // Teste de fumaça no jogo de verdade, mudo e fora da tela: npm run fumaca
 // Abre, decola em rota, pausa, derruba a internet, simula falta de WebGL e queda da tela, e mede quadros por segundo.
 const path = require('path'), fs = require('fs'), os = require('os');
-if (!process.env.HZ_DRIVE) {
+const sozinho = !process.env.HZ_DRIVE; // falso quando é o main.cjs que chama (HZ_DRIVE=este arquivo), como no jogo empacotado
+if (sozinho) {
   Object.assign(process.env, { HZ_DRIVE: __filename, HZ_TEST: fs.mkdtempSync(path.join(os.tmpdir(), 'horizonte-')), HZ_QUEDA: '1' });
   if (process.env.CI) for (const s of ['enable-unsafe-swiftshader', 'ignore-gpu-blocklist']) require('electron').app.commandLine.appendSwitch(s); // máquina do CI não tem placa de vídeo
   setTimeout(() => { console.log('FALHOU: passou do tempo'); process.exit(1); }, process.env.CI ? 900000 : 240000).unref();
@@ -46,4 +47,4 @@ module.exports = (win, app) => {
     console.log(ruins ? `${ruins} FALHA(S)` : 'TUDO CERTO'); app.exit(ruins ? 1 : 0);
   });
 };
-if (process.env.HZ_DRIVE === __filename) require('../main.cjs');
+if (sozinho) require('../main.cjs');
