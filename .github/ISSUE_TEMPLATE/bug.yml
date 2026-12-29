@@ -1,0 +1,14 @@
+name: Problema
+description: Algo não funciona como deveria
+labels: [bug]
+body:
+  - type: dropdown
+    attributes: { label: Qual versão do jogo?, options: ["2.x (Unreal)", "1.x (leve)"] }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: O que aconteceu?, description: O que você fez, o que esperava e o que o jogo fez. Uma foto da tela ajuda muito. }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Aeronave e lugar, placeholder: "A320neo, saindo de Guarulhos, à noite com chuva" }
+  - type: textarea
+    attributes: { label: Seu computador, description: "Na versão leve, cole o texto de Opções > Copiar diagnóstico. Na 2.x, diga a placa de vídeo, a memória e a qualidade escolhida." }

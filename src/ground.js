@@ -37,7 +37,7 @@ vec3 gtx(vec2 uv,float l){ return texture(uGround,vec3(uv,l)).rgb*2.; }`;
 
 const BLADES = 7;
 export class Grass {
-  constructor(scene, count = 15000) {
+  constructor(scene, count = 28000) {
     const p = [], u = [], ix = []; for (let b = 0; b < BLADES; b++) { const a = b / BLADES * 6.28, ox = Math.cos(a * 2.1) * .13, oz = Math.sin(a * 1.7) * .13, w = .045, h = .7 + hash(b) * .5, dx = Math.cos(a) * w, dz = Math.sin(a) * w, o = p.length / 3, lx = Math.sin(a) * .16, lz = -Math.cos(a) * .16; p.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz, ox - dx * .7 + lx * .4, h * .55, oz - dz * .7 + lz * .4, ox + dx * .7 + lx * .4, h * .55, oz + dz * .7 + lz * .4, ox + lx, h, oz + lz); u.push(0, 0, .55, .55, 1); ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(u, 1)); g.setIndex(ix);
     const m = patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), function grass(s) {

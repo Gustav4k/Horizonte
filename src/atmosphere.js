@@ -167,7 +167,7 @@ void main(){
   if(h0<9800.&&d.y>.01){ float t=shell(h0,d.y,10000.,true); if(t<dist){ vec2 p=(d*t).xz+uCloudOff; p+=(texture2D(uCov,p/96000.).rg-.5)*26000.; float ci=texture2D(uCov,p/192000.).r*.55+texture2D(uCov,p/vec2(48000.,24000.)).g*.3+texture2D(uCov,p/vec2(16000.,9600.)).b*.15; ci=smoothstep(.5,.82,ci)*.4*smoothstep(.02,.2,d.y); L+=T*ci*(uSunCol*.1+uAmbC*.8); T*=1.-ci*.7; } }
   vec4 cur=vec4(L,1.-T);
   vec4 pc=uPrevVP*vec4(d*1e5,0.); vec2 pu=pc.xy/pc.w*.5+.5;
-  float to=dot(uObj.xyz,d); bool obj=to>0.&&length(uObj.xyz-d*to)<uObj.w; // perto do avião não usa o histórico: com a câmera parada a nuvem do quadro anterior ficaria por cima dele
+  float to=dot(uObj.xyz,d); bool obj=to>0.&&length(uObj.xyz)+uObj.w>300.&&length(uObj.xyz-d*to)<uObj.w; // em volta do avião distante não usa o histórico: com a câmera parada a nuvem do quadro anterior ficaria por cima dele (a menos de 300 m a composição já o protege)
   if(!obj&&uReset<.5&&pc.w>0.&&all(greaterThan(pu,vec2(0.)))&&all(lessThan(pu,vec2(1.)))) cur=mix(texture2D(tPrev,pu),cur,.14);
   gl_FragColor=cur;
 }`;
@@ -252,6 +252,7 @@ export class Atmosphere {
     this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 vDir;' + SKY_GLSL + 'uniform float uCover; void main(){ vec3 d=normalize(vDir); vec4 s=skyLut(d); s.rgb=mix(s.rgb,vec3(dot(s.rgb,vec3(.33))),.38); vec3 g=vec3(.125,.125,.112)*uSunCol*max(uSun.y,0.)*.35*s.a; float o=uCover*smoothstep(0.,.3,d.y)*.5; gl_FragColor=vec4(mix(min(s.rgb,vec3(6.)),vec3(dot(s.rgb,vec3(.33)))*1.3,o)+(d.y<-uDip?g:vec3(0.))+vec3(.0012,.0016,.0028),1.); }' })));
     this.envKey = null; this.frame = 0; this.ping = 0; this.ready = false;
   }
+  qualidade(passos, sombra) { if (this.mCloud.defines.STEPS !== passos) { this.mCloud.defines.STEPS = passos; this.mCloud.needsUpdate = true; } const s = this.sun.shadow; if (s.mapSize.x !== sombra) { s.mapSize.set(sombra, sombra); s.map?.dispose(); s.map = null; } }
   resize(w, h, scale, cloudDiv) {
     const W = Math.max(2, Math.round(w * scale)), H = Math.max(2, Math.round(h * scale)), cw = Math.ceil(W / cloudDiv), ch = Math.ceil(H / cloudDiv);
     if (this.W === W && this.H === H && this.cw === cw) return;

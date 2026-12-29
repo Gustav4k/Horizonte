@@ -5,9 +5,10 @@ const T = {
   jato: [0, 0, 0, 900, 2300, .018, 320, 900, .30, 0, 0], caca: [38, 20, .08, 1300, 2500, .016, 210, 900, .44, 0, 0], heli: [42, 12, .12, 2300, 700, .012, 130, 90, .42, 13, .9], plasma: [58, 74, .14, 340, 520, .05, 900, 900, .07, 6, .25], vento: [0, 0, 0, 0, 0, 0, 300, 0, 0, 0, 0]
 };
 export class Audio {
-  constructor() { this.vol = .7; this.voice = true; this.kind = 'vento'; this.said = {}; }
+  constructor() { this.vol = .7; this.voice = true; this.kind = 'vento'; this.said = {}; this.erro = ''; }
   start() { // precisa de um gesto do usuário
-    if (this.x) { this.x.resume(); return; } const x = this.x = new AudioContext(), m = this.m = x.createGain(); m.gain.value = 0; const lim = x.createDynamicsCompressor(); m.connect(lim); lim.connect(x.destination);
+    if (this.x) { this.x.resume().catch(e => this.erro = e.message); return; } let x; try { x = new AudioContext(); } catch (e) { this.erro = e.message; return; } // sem placa de som o voo segue mudo
+    this.erro = ''; this.x = x; const m = this.m = x.createGain(); m.gain.value = 0; const lim = x.createDynamicsCompressor(); m.connect(lim); lim.connect(x.destination);
     const b = x.createBuffer(1, x.sampleRate * 3, x.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nb = b; const noise = () => { const s = x.createBufferSource(); s.buffer = b; s.loop = true; s.start(0, Math.random() * 2); return s; };
     const G = (v = 0) => { const g = x.createGain(); g.gain.value = v; return g; }, F = (type, f, q = .7) => { const n = x.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; }, O = (type, f) => { const o = x.createOscillator(); o.type = type; o.frequency.value = f; o.start(); return o; };
     this.eng = G(1); this.cab = F('lowpass', 18000); this.eng.connect(this.cab); this.cab.connect(m); this.trem = G(1); this.trem.connect(this.eng); this.lfo = O('sine', 10); this.lg = G(0); this.lfo.connect(this.lg); this.lg.connect(this.trem.gain);

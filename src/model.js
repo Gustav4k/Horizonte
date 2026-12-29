@@ -16,17 +16,19 @@ function orient(g) { // normais sempre para fora
 const geo = (p, ix) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; };
 
 export function loft(secs, seg = 24, sub = 5) {
-  const S = secs.map(s => [s[0], s[1], s[2], s[3] || 0, s[4] || 2, s[5] || 0]), R = [];
+  const S = secs.map(s => [s[0], s[1], s[2], s[3] || 0, s[4] || 2, s[5] || 0, s[6] || s[2]]), R = []; // [z, meia largura, meia altura, centro y, expoente, centro x, meia altura de cima (casco em ovo)]
   for (let i = 0; i < S.length - 1; i++) { const a = S[Math.max(0, i - 1)], b = S[i], c = S[i + 1], d = S[Math.min(S.length - 1, i + 2)], n = sub;
     for (let k = 0; k < n; k++) { const t = k / n; R.push(b.map((_, j) => { const h = c[0] - b[0] || 1e-6, m0 = (c[j] - a[j]) / Math.max(1e-6, c[0] - a[0]) * h, m1 = (d[j] - b[j]) / Math.max(1e-6, d[0] - b[0]) * h; if (j === 0) return lerp(b[0], c[0], t); const lim = (m, e) => e === 0 ? 0 : m; const M0 = i === 0 ? c[j] - b[j] : lim(m0, 1), M1 = i === S.length - 2 ? c[j] - b[j] : m1; const t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b[j] + (t3 - 2 * t2 + t) * M0 + (-2 * t3 + 3 * t2) * c[j] + (t3 - t2) * M1; })); } }
   R.push(S[S.length - 1]); const p = [], ix = [];
-  for (const r of R) for (let k = 0; k < seg; k++) { const a = k / seg * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), e = 2 / r[4]; p.push(r[5] + Math.max(.001, r[1]) * Math.sign(c) * Math.abs(c) ** e, r[3] + Math.max(.001, r[2]) * Math.sign(s) * Math.abs(s) ** e, r[0]); }
+  for (const r of R) for (let k = 0; k < seg; k++) { const a = k / seg * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), e = 2 / r[4]; p.push(r[5] + Math.max(.001, r[1]) * Math.sign(c) * Math.abs(c) ** e, r[3] + Math.max(.001, s > 0 ? r[6] : r[2]) * Math.sign(s) * Math.abs(s) ** e, r[0]); }
   for (let i = 0; i < R.length - 1; i++) for (let k = 0; k < seg; k++) { const a = i * seg + k, b = i * seg + (k + 1) % seg; ix.push(a, b, a + seg, b, b + seg, a + seg); }
   for (const [r, o] of [[R[0], 0], [R[R.length - 1], (R.length - 1) * seg]]) { const c = p.length / 3; p.push(r[5], r[3], r[0]); for (let k = 0; k < seg; k++) o ? ix.push(c, o + k, o + (k + 1) % seg) : ix.push(c, (k + 1) % seg, k); }
   const g = orient(geo(p, ix)); g.userData.rings = R; return g;
 }
 // perfil NACA de 4 dígitos, denso no bordo de ataque
-const PROF = [0, .004, .015, .035, .07, .13, .21, .31, .43, .56, .7, .85, 1].map(t => [t, Math.max(t ? .02 : 0, 10 * (.2969 * Math.sqrt(t) - .126 * t - .3516 * t * t + .2843 * t ** 3 - .1036 * t ** 4))]);
+const naca = t => [t, Math.max(t ? .02 : 0, 10 * (.2969 * Math.sqrt(t) - .126 * t - .3516 * t * t + .2843 * t ** 3 - .1036 * t ** 4))];
+let PROF = [0, .004, .015, .035, .07, .13, .21, .31, .43, .56, .7, .85, 1].map(naca), FINO = false;
+export const perfilFino = () => { FINO = true; PROF = Array.from({ length: 65 }, (_, i) => naca((i / 64) ** 2)); }; // só para exportar à Unreal
 const thickAt = t => { for (let i = 1; i < PROF.length; i++) if (t <= PROF[i][0]) { const a = PROF[i - 1], b = PROF[i]; return lerp(a[1], b[1], (t - a[0]) / (b[0] - a[0])); } return .03; };
 function wingPiece(A, B, n, t0, t1) { // sólido entre duas estações, fração de corda t0..t1
   const ts = PROF.map(p => p[0]).filter(t => t > t0 + .01 && t < t1 - .01); ts.unshift(t0); ts.push(t1); const p = [], ix = [], m = ts.length;
@@ -107,18 +109,29 @@ export class Model {
   add(mat, g, mode) { g.userData = { mode, o: this.cur.o }; if (!g.index) { const n = g.attributes.position.count; g.setIndex([...Array(n).keys()]); } for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); if (this.cur.o !== this.groups[0].o) g.translate(-this.cur.o[0], -this.cur.o[1], -this.cur.o[2]); (this.cur.b[mat] ||= []).push(g); return this; }
   group(o, fn) { const prev = this.cur, g = new THREE.Group(); g.position.set(o[0] - prev.o[0], o[1] - prev.o[1], o[2] - prev.o[2]); prev.g.add(g); this.cur = { g, b: {}, o }; this.groups.push(this.cur); fn(); this.cur = prev; return g; }
   both(fn) { fn(-1); fn(1); return this; }
-  body(secs, mat = 'paint', mode = 'side', seg) { const g = loft(secs, seg || this.seg, this.sub); if (mat === 'paint' && this.cur === this.groups[0]) this.bodies.push(g.userData.rings); return this.add(mat, g, mode); }
+  // bico arredondado: sem isto o primeiro anel vira um corte reto
+  bico(S) { // troca a ponta reta por uma parábola que passa pelas duas primeiras seções
+    const [a, b] = S, sp = this.spec; if (this.low || a[5] || a[1] > .6 || b[1] < a[1] * 1.15 || !(sp.kind === 'heli' || sp.cat === 'ficcao')) return S;
+    const L = b[0] - a[0], q = (a[1] / b[1]) ** 2, d = Math.min(L * q / (1 - q), a[1] * .8), T = L + d, e = k => Math.log(Math.min(a[k] / b[k], .95)) / Math.log(d / T), pw = e(1), ph = e(2);
+    return [...[.002, .02, .07, .16, .3, .5, .75].map(u => [b[0] - T * (1 - u), b[1] * u ** pw, b[2] * u ** ph, a[3] + (b[3] - a[3]) * Math.max(0, (u * T - d) / L), (a[4] || 2) + ((b[4] || 2) - (a[4] || 2)) * u]), ...S.slice(1)]; }
+  body(secs, mat = 'paint', mode = 'side', seg) { if (mat === 'paint') secs = this.bico(secs); const g = loft(secs, seg || this.seg, this.sub); if (mat === 'paint' && this.cur === this.groups[0]) this.bodies.push(g.userData.rings); return this.add(mat, g, mode); }
   ball(x, y, z, rx, ry, rz, mat = 'metal', mode = 'side') { const g = new THREE.SphereGeometry(1, this.low ? 8 : 18, this.low ? 6 : 12); g.scale(rx, ry, rz); g.translate(x, y, z); return this.add(mat, g, mode); }
   box(x, y, z, w, h, d, mat = 'dark', r = [0, 0, 0], mode = 'side') { const g = new THREE.BoxGeometry(w, h, d); g.rotateX(r[0]); g.rotateY(r[1]); g.rotateZ(r[2]); g.translate(x, y, z); return this.add(mat, g, mode); }
-  rod(a, b, r, mat = 'metal', r2 = r, mode = 'side') { const A = V(...a), B = V(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r2, r, d.length(), this.low ? 6 : 12); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return this.add(mat, g, mode); }
+  rod(a, b, r, mat = 'metal', r2 = r, mode = 'side') { const A = V(...a), B = V(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r2, r, d.length(), this.low ? 6 : r > .5 ? 32 : 12); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return this.add(mat, g, mode); }
   lathe(pts, x, y, z, mat, mode = 'side', seg = this.seg) { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(Math.max(.0001, p[1]), p[0])), seg); g.rotateX(Math.PI / 2); g.translate(x, y, z); return this.add(mat, g, mode); }
   // superfície (asa, estabilizador, deriva). st: [x,y,z(bordo de ataque),corda,espessura]
+  // peça girada em torno da vertical, perfil [raio, y] de baixo para cima; quina viva em cada ponto; arco parcial (a0, a) a partir da cauda ganha tampas
+  disco(pts, x, y, z, mat = 'paint', a0 = 0, a = Math.PI * 2, mode = 'top') {
+    const sg = Math.max(2, Math.ceil(a / 6.2832 * (this.low ? 20 : Math.max(...pts.map(p => p[0])) > 3 ? 128 : 36)));
+    for (let i = 1; i < pts.length; i++) this.add(mat, new THREE.LatheGeometry(pts.slice(i - 1, i + 1).map(p => new THREE.Vector2(Math.max(.0001, p[0]), p[1])), sg, a0, a).translate(x, y, z), mode);
+    if (a < 6.28) for (const e of [0, 1]) { const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p)))); if (e) { const I = g.index.array; for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]]; g.computeVertexNormals(); } this.add(mat, g.rotateY(a0 + e * a - Math.PI / 2).translate(x, y, z), mode); }
+    return this; }
   surf(st, o = {}) {
     const mat = o.mat || 'paint', mode = o.mode || 'top', D = [0]; for (let i = 1; i < st.length; i++) D.push(D[i - 1] + Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1])); const tot = D[D.length - 1];
     const at = s => { const d = s * tot; let i = 1; while (i < st.length - 1 && d > D[i]) i++; const t = (d - D[i - 1]) / (D[i] - D[i - 1] || 1); return st[i].map((v, k) => lerp(st[i - 1][k], v, t)); };
     if (mat === 'paint') this.surfs.push({ st, mode, ctl: o.ctl || [] });
     for (const s of o.mirror === false ? [1] : [1, -1]) {
-      const m = p => [p[0] * s, p[1], p[2], p[3], p[4]], cs = o.ctl || [], cuts = [...new Set([0, 1, ...(this.low ? [] : [.04, .1, .2, .32, .46, .6, .74, .88]), ...D.map(d => d / tot), ...cs.flatMap(c => [c.a, c.b])])].sort((a, b) => a - b);
+      const m = p => [p[0] * s, p[1], p[2], p[3], p[4]], cs = o.ctl || [], cuts = [...new Set([0, 1, ...(this.low ? [] : [.04, .1, .2, .32, .46, .6, .74, .88]), ...(FINO ? Array.from({ length: Math.ceil(tot / .3) }, (_, i) => i / Math.ceil(tot / .3)) : []), ...D.map(d => d / tot), ...cs.flatMap(c => [c.a, c.b])])].sort((a, b) => a - b);
       for (let i = 0; i < cuts.length - 1; i++) { if (cuts[i + 1] - cuts[i] < 1e-4) continue; const A = m(at(cuts[i])), B = m(at(cuts[i + 1])), n = V(-(B[1] - A[1]), B[0] - A[0], 0).normalize().multiplyScalar(s), mid = (cuts[i] + cuts[i + 1]) / 2, c = cs.find(q => mid > q.a && mid < q.b); const w = wingPiece(A, B, n, 0, c ? c.h || .74 : 1); this.add(mat, w, mode); w.userData.le = [A, B]; }
       for (const c of cs) { const A = m(at(c.a + .0015)), B = m(at(c.b - .0015)), h = c.h || .74, n = V(-(B[1] - A[1]), B[0] - A[0], 0).normalize().multiplyScalar(s), P = [A[0], A[1], A[2] + h * A[3]], Q = [B[0], B[1], B[2] + h * B[3]];
         const g = this.group(P, () => this.add(mat, wingPiece(A, B, n, h, 1), mode)); const ax = V(Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]).normalize().multiplyScalar(o.mirror === false ? 1 : s); this.ctl.push({ g, k: c.k, s: o.mirror === false ? 0 : s, ax, p: g.position.clone(), c: A[3] * (1 - h), mul: c.mul || 1 });
@@ -146,17 +159,27 @@ export class Model {
     const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 48), null); disc.userData.disc = 1; if (o.tail) disc.rotation.y = Math.PI / 2; else disc.rotation.x = -Math.PI / 2; g.add(disc); this.rotors.push({ g, blades, disc, tail: !!o.tail, dir: o.rev ? -1 : 1, R, fix: o.fix }); return this;
   }
   jet(x, y, z, r, o = {}) { // bocal fechado: pétalas por fora, parede interna e fundo opacos; só a chama sai dele
-    const n = 18, petals = this.low ? 0 : n, sg = this.low ? 14 : n * 4, M = o.mat || 'metal';
-    this.lathe([[-r * 1.6, r * 1.04], [-r * .75, r * 1.05], [-r * .7, r * 1.0], [0, r * .86], [.01, r * .8]], x, y, z, M, 'side', sg);
-    this.lathe([[.01, r * .8], [-r * .42, r * .7], [-r * .46, .001]], x, y, z, 'nozzle', 'side', sg); // interior e fundo
+    const n = 18, petals = this.low || o.rect ? 0 : n, sg = this.low ? 14 : n * 4, M = o.mat || 'metal', W = o.w || 1, H = o.h || 1;
+    if (o.rect) { // bocal retangular chanfrado, com a chapa de cima mais comprida que a de baixo
+      const duto = (pts, mat) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[1], p[0])), 8), q = g.attributes.position; g.rotateY(Math.PI / 8); g.rotateX(Math.PI / 2); for (let i = 0; i < q.count; i++) q.setXYZ(i, q.getX(i) * W, q.getY(i) * H, q.getZ(i) + q.getY(i) * .55 * Math.min(1, Math.max(0, 1 + q.getZ(i) / r))); g.translate(x, y, z); this.add(mat, g); };
+      duto([[-r * 2.4, r * .9], [-r * 1.5, r * .97], [-r * .1, r * .97], [0, r * .95], [0, r * .86]], 'paint2'); duto([[0, r * .86], [-r * 1.5, r * .72], [-r * 1.55, .001]], 'nozzle');
+      if (!this.low) for (const k of [.75]) duto([[-r * k, r * .96], [-r * k, r * .982], [-r * k + .03, r * .982], [-r * k + .03, r * .96]], 'dark');
+    } else { this.lathe([[-r * 1.6, r * 1.04], [-r * .75, r * 1.05], [-r * .7, r * 1.0], [0, r * .86], [.01, r * .8]], x, y, z, M, 'side', sg);
+    this.lathe([[.01, r * .8], [-r * .42, r * .7], [-r * .46, .001]], x, y, z, 'nozzle', 'side', sg); } // interior e fundo
     for (let i = 0; i < petals; i++) { const a = (i + .5) / n * 6.2832, c = Math.cos(a), q = Math.sin(a); this.rod([x + c * r * 1.005, y + q * r * 1.005, z - r * .7], [x + c * r * .865, y + q * r * .865, z - .01], r * .035, 'dark', r * .025); }
     if (petals) { for (const k of [.28, .5]) { const g = new THREE.TorusGeometry(r * k, r * .022, 6, 36); g.translate(x, y, z - r * .4); this.add('dark', g); } }
-    if (o.ab !== 0) { const L = r * (o.fl || 9), P = [], Q = [], I = [], S = 24, put = (R, zz, u, v) => { const b = P.length / 3; for (let i = 0; i <= S; i++) { const a = i / S * 6.2832; P.push(Math.cos(a) * R, Math.sin(a) * R, zz); Q.push(u, v); } return b; }, join = (a, b) => { for (let i = 0; i < S; i++) I.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); };
+    if (o.ab !== 0) { const L = r * (o.fl || 9), P = [], Q = [], I = [], S = 24, put = (R, zz, u, v) => { const b = P.length / 3; for (let i = 0; i <= S; i++) { const a = i / S * 6.2832; P.push(Math.cos(a) * R * W, Math.sin(a) * R * H, zz); Q.push(u, v); } return b; }, join = (a, b) => { for (let i = 0; i < S; i++) I.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); };
       let pv = -1; for (let k = 0; k <= 10; k++) { const t = k / 10, b = put(r * (.76 - .56 * t), -r * .3 + t * L, 0, t); if (pv >= 0) join(pv, b); pv = b; } // manto
       for (let k = 0; k < 7; k++) { const t = [0, .02, .1, .2, .31, .43, .56][k], c = put(.0001, -r * .3 + t * L, 2, t), b = put(r * (.78 - .56 * t), -r * .3 + t * L, 3, t); join(c, b); } // seções: dão corpo à chama vista de trás
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Q, 2)); g.setIndex(I); g.computeVertexNormals();
       const m = new THREE.Mesh(g, null); m.position.set(x - this.cur.o[0], y - this.cur.o[1], z - this.cur.o[2]); m.userData.flame = 1; this.cur.g.add(m); this.flames.push(m); } this.exh.push([x, y, z]); return this;
   }
+  missil(x, y, z, L = 3, r = .064, k = 1) { // corpo com ogiva, aletas em X e o cabeçote escuro
+    this.lathe([[0, 0], [r * .5, r * .5], [r * 2, r * .9], [r * 4, r], [L, r], [L + .01, r * .6]], x, y, z, 'skin', 'side', 24); this.ball(x, y, z + r * .55, r * .56, r * .56, r * .62, 'black'); this.rod([x, y, z + L * .3], [x, y, z + L * .3 + .05], r * 1.02, 'tip'); this.rod([x, y, z + L * .55], [x, y, z + L * .55 + .04], r * 1.02, 'dark');
+    for (const [q, c, h] of [[L * .13, L * .07, r * 2.6], [L * .84, L * .15, r * 3.4]]) for (let i = 0; i < 4; i++) { const a = (i + .5) * Math.PI / 2, X = Math.cos(a), Y = Math.sin(a); this.surf([[x + X * r * .8, y + Y * r * .8, z + q, c, .04], [x + X * h * k, y + Y * h * k, z + q + c * .55, c * .45, .04]], { mirror: false, mode: 'side', mat: q < L / 2 ? 'dark' : 'skin' }); } return this;
+  }
+  pilone(x, y0, y1, z, c) { return this.surf([[x, y0, z, c, .07], [x, y1, z + c * .12, c * .8, .07]], { mirror: false, mode: 'side', mat: 'paint2' }); }
+  tanque(x, y, z, L, r, y0) { this.body([[z, .02, .02], [z + L * .06, r * .5, r * .5], [z + L * .2, r * .88, r * .88], [z + L * .36, r, r], [z + L * .62, r, r], [z + L * .85, r * .6, r * .6], [z + L, .03, .03]].map(s => [...s, y, 2, x]), 'paint2'); return this.pilone(x, y0, y + r * .8, z + L * .34, L * .36); }
   gear(x, y, z, len, r, o = {}) {
     const n = o.n || 1, w = o.w || r * .55, fold = o.fold || 'b', rows = o.rows || 1, fix = fold === 'fix'; const G = { x, z, r, y: y - len, len, steer: !!o.steer, fix, main: !o.steer };
     G.g = this.group([x, y, z], () => {
@@ -171,7 +194,7 @@ export class Model {
   // y: [peitoril, topo]; x: [meia largura da frente embaixo, em cima]; z: [divisão lateral, fim]; hull: qual corpo
   glazing(hull = 0) {
     const H = this.bodies[hull], z0 = H[0][0], z9 = H[H.length - 1][0], N = this.low ? 2 : 7;
-    const F = (x, y, z) => { let i = 0; while (i < H.length - 2 && H[i + 1][0] < z) i++; const a = H[i], b = H[i + 1], t = Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0]))), l = k => a[k] + (b[k] - a[k]) * t; return Math.abs(x / l(1)) ** l(4) + Math.abs((y - l(3)) / l(2)) ** l(4); };
+    const F = (x, y, z) => { let i = 0; while (i < H.length - 2 && H[i + 1][0] < z) i++; const a = H[i], b = H[i + 1], t = Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0]))), l = k => a[k] + (b[k] - a[k]) * t; return Math.abs(x / l(1)) ** l(4) + Math.abs((y - l(3)) / l(y > l(3) ? 6 : 2)) ** l(4); };
     const zAt = (x, y) => { let a = z0, b = z0; while (b < z9 && F(x, y, b) > 1) b += .05; a = b - .05; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; F(x, y, m) > 1 ? a = m : b = m; } return b; };
     const xAt = (z, y) => { let a = 0, b = 6; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; F(m, y, z) > 1 ? b = m : a = m; } return a; };
     const grow = (q, d) => q.map((p, i) => { const a = q[(i + q.length - 1) % q.length], b = q[(i + 1) % q.length], n = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[1] - u[1]) / l, -(v[0] - u[0]) / l]; }, A = n(a, p), B = n(p, b), k = d / Math.max(.35, 1 + A[0] * B[0] + A[1] * B[1]); return [p[0] + (A[0] + B[0]) * k, p[1] + (A[1] + B[1]) * k]; });
@@ -191,6 +214,7 @@ export class Model {
       if (!this.low) { const w = (x, y) => [x * s, y + .03, zAt(x, y) - .03]; this.rod(w(xb * .8, yb - .05), w(xb * .3, yb + h * .12), .012, 'black'); } }
   }
   canopy(secs, o = {}) {
+    if (this.spec.kind === 'heli') secs = this.bico(secs);
     const shell = loft(secs, this.seg, this.sub), dome = shell.userData.rings; this.add(o.mat || 'glass', shell, 'side'); const crew = o.crew || [];
     const up = (S, z, x) => { if (z < S[0][0] || z > S[S.length - 1][0]) return -9; let i = 1; while (S[i][0] < z) i++; const a = S[i - 1], b = S[i], t = (z - a[0]) / (b[0] - a[0] || 1), f = (k, d = 0) => lerp(a[k] || d, b[k] || d, t), q = Math.abs(x - f(5)) / Math.max(.001, f(1)), n = f(4, 2); return q >= 1 ? -9 : f(3) + f(2) * (1 - q ** n) ** (1 / n); }, hull = (z, x) => Math.max(...this.bodies.map(S => up(S, z, x)));
     if (o.pit !== 0 && !this.low && this.bodies.length) { // forro que acompanha a fuselagem, moldura, painel
@@ -207,13 +231,13 @@ export class Model {
   // peças pequenas que dão escala: antenas, pitots, descarregadores de estática, escape da APU, limpadores
   details() {
     const L = this.bodies.length && this.bodies.reduce((a, b) => b[b.length - 1][0] - b[0][0] > a[a.length - 1][0] - a[0][0] ? b : a), sp = this.spec; if (!L || sp.id === 'bis14') return; const z0 = L[0][0], len = L[L.length - 1][0] - z0;
-    const at = z => { let i = 1; while (i < L.length - 1 && L[i][0] < z) i++; const a = L[i - 1], b = L[i], t = clamp((z - a[0]) / (b[0] - a[0]), 0, 1); return [0, 1, 2, 3].map(k => lerp(a[k] || 0, b[k] || 0, t)); };
-    const blade = (f, up, h) => { const z = z0 + len * f, s = at(z), y = s[3] + up * (s[2] - .03); this.surf([[0, y, z, h * .75, .12], [0, y + up * h, z + h * .4, h * .4, .1]], { mirror: false, mode: 'side', mat: 'dark' }); };
+    const at = z => { let i = 1; while (i < L.length - 1 && L[i][0] < z) i++; const a = L[i - 1], b = L[i], t = clamp((z - a[0]) / (b[0] - a[0]), 0, 1); return [0, 1, 2, 3, 6].map(k => lerp(a[k] || 0, b[k] || 0, t)); };
+    const blade = (f, up, h) => { const z = z0 + len * f, s = at(z), y = s[3] + up * (s[up > 0 ? 4 : 2] - .03); this.surf([[0, y, z, h * .75, .12], [0, y + up * h, z + h * .4, h * .4, .1]], { mirror: false, mode: 'side', mat: 'dark' }); };
     const big = sp.role === 'heavy', fic = sp.cat === 'ficcao', k = clamp(len / 45, .16, .42);
     if (!sp.glide && !fic) { blade(big ? .24 : .58, 1, k); if (big) { blade(.42, 1, k); blade(.6, 1, k * .8); blade(.33, -1, k); blade(.55, -1, k); } else if (sp.kind === 'plane') blade(.5, -1, k * .8); }
     if (big) { for (const q of [-1, 1]) for (const dy of [-.12, -.3]) { const z = z0 + len * .052, s = at(z), y = s[3] + dy * s[2], x = q * s[1] * Math.sqrt(1 - dy * dy); this.rod([x, y, z], [x + q * .14, y, z - .02], .016, 'steel'); this.rod([x + q * .14, y, z + .05], [x + q * .14, y, z - .24], .013, 'steel', .007); } const e = L[L.length - 1]; this.lathe([[-.25, .17], [.06, .13], [.05, .09], [-.2, .08]], 0, e[3], e[0], 'metal'); }
     else if (sp.kind === 'plane' && !sp.ab && !sp.ram && !fic) { const w = this.surfs.find(s => s.mode === 'top'); if (w) { const a = w.st[0], b = w.st[w.st.length - 1], p = [0, 1, 2, 3].map(i => lerp(a[i], b[i], .62)); this.rod([-p[0], p[1] - .04, p[2] + p[3] * .2], [-p[0], p[1] - .17, p[2] + p[3] * .17], .011, 'metal'); this.rod([-p[0], p[1] - .17, p[2] + p[3] * .2], [-p[0], p[1] - .17, p[2] - .12], .01, 'steel', .006); } }
-    if (!sp.glide && !fic) for (const w of this.surfs) { if (w.mode === 'side' || w.st.length < 2) continue; const b = w.st[w.st.length - 1], a = w.st[w.st.length - 2]; for (const t of [.97, .9, .83]) { const p = [0, 1, 2, 3].map(i => lerp(a[i], b[i], t)); for (const q of w.mode === 'top' ? [-1, 1] : [1]) this.rod([p[0] * q, p[1], p[2] + p[3] * .985], [p[0] * q, p[1] - .015, p[2] + p[3] + k * .55], .006, 'dark', .003); } }
+    if (!sp.glide && !fic && sp.kind !== 'heli' && len > 12) for (const w of this.surfs) { if (w.mode === 'side' || w.st.length < 2) continue; const b = w.st[w.st.length - 1], a = w.st[w.st.length - 2]; for (const t of [.97, .9, .83]) { const p = [0, 1, 2, 3].map(i => lerp(a[i], b[i], t)); for (const q of w.mode === 'top' ? [-1, 1] : [1]) this.rod([p[0] * q, p[1], p[2] + p[3] * .985], [p[0] * q, p[1] - .015, p[2] + p[3] + k * .55], .006, 'dark', .003); } }
   }
   light(k, x, y, z) { this.lights.push({ k, p: [x, y, z] }); return this; }
 

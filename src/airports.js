@@ -4,6 +4,7 @@ import { TC, TC_GLSL, uTc } from './tex.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { R, RAD, clamp, ecef, basis, hash, distance, invMercY } from './geo.js';
 import { patch, U } from './atmosphere.js';
+import { Monumentos } from './monumentos.js';
 import { treeTexture, treeGeo, tree3D, palmGeo, beachGeo, G } from './ground.js';
 
 const paint = (g, c) => { const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
@@ -115,13 +116,13 @@ const RED = [1, .06, .03], GREEN = [.05, 1, .3], WHITE = [1, .9, .72], BLUE = [.
 export class Airports {
   constructor(scene, world) {
     this.w = world; this.live = new Map(); this.root = new THREE.Group(); this.root.matrixWorldAutoUpdate = false; scene.add(this.root); this.m = materials(); this.tick = 0; this.parked = null;
-    this.scenery = new Map(); this.sceneryOn = true; this.density = 1; this.marks = landmarks(this.m); this.m.tree.defines = { FAR: 1 };
+    this.scenery = new Map(); this.sceneryOn = true; this.density = 1; this.perto = 1; this.marks = new Monumentos(this.root, world); this.m.tree.defines = { FAR: 1 };
     this.boxG = new THREE.BoxGeometry(1, 1, 1); this.boxG.deleteAttribute('uv'); this.boxG.translate(0, .5, 0); paint(this.boxG, 0xffffff);
     const hb = new THREE.BoxGeometry(.9, 1, .9).toNonIndexed(), hr = new THREE.BufferGeometry(); hb.deleteAttribute('uv'); hb.translate(0, .5, 0); const A = [-.52, .96, -.52], Bq = [.52, .96, -.52], Cq = [.52, .96, .52], D = [-.52, .96, .52], E = [-.52, 1.55, 0], Fq = [.52, 1.55, 0];
     hr.setAttribute('position', new THREE.Float32BufferAttribute([D, Cq, Fq, D, Fq, E, Bq, A, E, Bq, E, Fq, A, D, E, Cq, Bq, Fq].flat(), 3)); hr.computeVertexNormals(); this.houseG = mergeGeometries([paint(hb, 0xffffff), paint(hr, 0x000000)]);
     this.boxH = 0; this.near = null; this.cars = []; const nt = this.m.tree.clone(); nt.onBeforeCompile = this.m.tree.onBeforeCompile; nt.defines = {}; nt.customProgramCacheKey = () => 'treenear';
     const inst = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; o.receiveShadow = o.castShadow = true; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; o.setColorAt(0, new THREE.Color()); this.root.add(o); return o; }; this.inst = inst;
-    this.nt = [tree3D(1), tree3D(2), tree3D(3), tree3D(4, true)].map(g => inst(g, nt, 420));
+    this.nt = [tree3D(1), tree3D(2), tree3D(3), tree3D(4, true)].map(g => inst(g, nt, 1000));
     const cb = [box(1.8, .62, 4.2, 0, .62, 0, 0xffffff), box(1.55, .55, 2.2, 0, 1.18, .15, 0x0b0f13)]; for (const x of [-.85, .85]) for (const z of [-1.3, 1.3]) cb.push(box(.22, .6, .6, x, .32, z, 0x08080a)); for (const x of [-.6, .6]) { const a = box(.4, .18, .06, x, .7, -2.12, 0xffffff), b = box(.4, .18, .06, x, .7, 2.12, 0xffffff); a.attributes.color.array.fill(9); b.attributes.color.array.forEach((_, i, r) => r[i] = i % 3 ? .2 : 6); cb.push(a, b); } this.carM = inst(mergeGeometries(cb), this.m.car, 160);
     this.palmG = mergeGeometries(palmGeo()); this.beachG = mergeGeometries(beachGeo()); this.treeG = treeGeo(0); this.coneG = treeGeo(1);
   }
@@ -199,10 +200,10 @@ export class Airports {
       a.sock.rotation.set(0, Math.atan2(wind[0], wind[2]), 0); a.sock.rotation.order = 'YXZ'; a.sock.rotation.x = .9 - Math.min(.85, Math.hypot(wind[0], wind[2]) / 12) + Math.sin(U.uTime.value * 5) * .04;
       if (this.tick % 10 === 0 && a.papi.length) { const inv = a.g.matrixWorld.clone().invert(), p = camPos.clone().applyMatrix4(inv), col = a.pts.geometry.attributes.color; for (const q of a.papi) { const d = Math.hypot(p.x - q.p[0], p.z - q.p[1]), ang = Math.atan2(p.y + d * d / (2 * R), d) / RAD; for (let i = 0; i < 4; i++) { const r = ang < [3.5, 3.17, 2.83, 2.5][i] * (a.id === 'VQPR' ? 1.5 : 1); col.setXYZ(q.i + i, ...(r ? RED : [1, 1, 1])); } } col.needsUpdate = true; }
     }
-    for (const m of this.marks) { const d = distance(lat, lon, m.lat, m.lon); m.o.visible = d < 60000; if (!m.o.visible) continue; if (!m.o.parent) this.root.add(m.o); const z = this.w.detailReady(m.lat, m.lon); if (z !== m.z) { m.z = z; m.h = m.fix ?? this.w.terrain(m.lat, m.lon); } this.w.place(m.o, ecef(m.lat, m.lon, m.h), m.B); }
+    this.marks.update(lat, lon);
     this.updateScenery(lat, lon, alt); this.updateNear(lat, lon);
   }
-  loadModels(list) { this.hm = list.map((o, i) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(o.r.flatMap(r => [r, r, r]), 1)); g.computeVertexNormals(); return this.inst(g, this.m.model, i < 4 ? 130 : 40); }); }
+  loadModels(list) { this.hm = list.map((o, i) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(o.r.flatMap(r => [r, r, r]), 1)); g.computeVertexNormals(); return this.inst(g, this.m.model, i < 4 ? 320 : 90); }); }
   // modelos completos perto da câmera; os simplificados somem no mesmo raio
   updateNear(lat, lon) {
     const w = this.w, on = this.sceneryOn && w.agl < 900, k = Math.cos(lat) * R; let N = this.near;
@@ -210,9 +211,9 @@ export class Airports {
     const mv = N ? Math.hypot((lon - N.lon) * k, (lat - N.lat) * R) : 1e9, key = [...this.scenery.keys()].filter(n => n.d < 700).length;
     if (mv > 45 || (N.key !== key && this.tick % 20 === 0)) {
       N = this.near = { lat, lon, key, c: ecef(lat, lon, 0), B: basis(lat, lon) }; const T = [], H = [], S = [];
-      for (const [n, sc] of this.scenery) { if (n.d > 900) continue; const ox = (n.lon - lon) * k, oz = -(n.lat - lat) * R; for (const [src, dst, r] of [[sc.trees, T, 300], [sc.homes, H, 520]]) for (const e of src) { const x = e[0] + ox, z = e[2] + oz, d = Math.hypot(x, z); if (d < r) dst.push([d, e, x, e[1] + (e[0] * e[0] + e[2] * e[2] - x * x - z * z) / (2 * R), z]); } for (const t of sc.streets) { const x = t.x + ox, z = t.z + oz; if (Math.hypot(x + t.dx * t.L / 2, z + t.dz * t.L / 2) < 700) S.push({ ...t, n, ox, oz }); } }
-      T.sort((a, b) => a[0] - b[0]); H.sort((a, b) => a[0] - b[0]); const cnt = new Map(all.map(m => [m, 0])), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(); let rT = 300, rH = 520;
-      const put = (m, x, y, z, a, sx, sy, sz, c) => { const i = cnt.get(m); if (i >= m.instanceMatrix.count) return false; M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, a), V.set(sx, sy, sz)); m.setMatrixAt(i, M); m.setColorAt(i, c); cnt.set(m, i + 1); return true; };
+      for (const [n, sc] of this.scenery) { if (n.d > 900 * Math.max(1, this.perto)) continue; const ox = (n.lon - lon) * k, oz = -(n.lat - lat) * R; for (const [src, dst, r] of [[sc.trees, T, 300 * this.perto], [sc.homes, H, 520 * this.perto]]) for (const e of src) { const x = e[0] + ox, z = e[2] + oz, d = Math.hypot(x, z); if (d < r) dst.push([d, e, x, e[1] + (e[0] * e[0] + e[2] * e[2] - x * x - z * z) / (2 * R), z]); } for (const t of sc.streets) { const x = t.x + ox, z = t.z + oz; if (Math.hypot(x + t.dx * t.L / 2, z + t.dz * t.L / 2) < 700) S.push({ ...t, n, ox, oz }); } }
+      T.sort((a, b) => a[0] - b[0]); H.sort((a, b) => a[0] - b[0]); const cnt = new Map(all.map(m => [m, 0])), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(); let rT = 300 * this.perto, rH = 520 * this.perto;
+      const put = (m, x, y, z, a, sx, sy, sz, c) => { const i = cnt.get(m); if (i >= Math.min(m.instanceMatrix.count, (this.nt.includes(m) ? 420 : this.hm.indexOf(m) < 4 ? 130 : 40) * this.perto)) return false; M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, a), V.set(sx, sy, sz)); m.setMatrixAt(i, M); m.setColorAt(i, c); cnt.set(m, i + 1); return true; };
       for (const [d, e, x, y, z] of T) { const m = e[8] ? this.nt[3] : this.nt[Math.floor(e[6] * 7) % 3]; tcol(C, e[7], e[9] || 0); if (!put(m, x, y, z, e[6], e[4] * .95, e[4], e[4] * .95, C)) { rT = d; break; } }
       if (this.hm) for (const [d, e, x, y, z] of H) { const t = e[8], m = this.hm[t]; C.setRGB(e[7], 0, 0); const sx = t < 4 ? e[3] / 10.6 : e[3] / (t === 4 ? 17 : 20), sy = t < 4 ? sx : e[4] / (t === 4 ? 37 : 71), sz = t < 4 ? sx : e[5] / (t === 4 ? 13 : 18); if (!put(m, x, y + (t < 4 ? .25 : .9), z, e[6] + (e[9] || 0), sx, sy, sz, C)) { rH = d; break; } } else rH = 0;
       NEAR.uNearT.value = rT; NEAR.uNearC.value.w = rH; for (const [m, n] of cnt) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
@@ -237,14 +238,14 @@ export class Airports {
       const s1 = n.x * 4096 + i, s2 = n.y * 4096 + j, u = (i + .5 + (i % 2 ? -.04 : .04)) / K, v = (j + .5 + (j % 2 ? -.04 : .04)) / K, o = ((v * 256 | 0) * 256 + (u * 256 | 0)) * 4, r = px[o], gr = px[o + 1], b = px[o + 2], l = (r + gr + b) / 3, sat = Math.max(r, gr, b) - Math.min(r, gr, b), q = hash(s1, s2, 5);
       const wat = b > gr * .97 && b > r * 1.12 && l < 75; if (wat || l > 215) continue;
       const lat = invMercY((n.y + v) * n.s), lon = (n.x + u) * n.s * 2 * Math.PI - Math.PI; if (ap.some(a => Math.abs(a.lat - lat) < .0008 && a.runs.some(rr => this.w.runDist(rr, lat, lon) < 120) || (a.size > 1 && a.g && a.runs[0] && this.w.runDist(a.runs[0], lat, lon) < (a.size === 3 ? 520 : 330)))) continue;
-      const h = this.w.terrain(lat, lon); const sd = this.w.shore(lat, lon), bright = r > 165 && gr > 150 && r > b * 1.12; if (sd < 14 && sd > -400) { if (sd < 0) continue; } if (sd < 14 || (bright && sd < 190)) { // praia: coqueiros atrás, guarda-sóis perto do mar
+      if (this.marks.ocupa(lat, lon)) { const l = n.size / K; for (let m = 0; m < 5; m++) { const ju = (hash(s1, s2, m + 60) - .5) * l, jv = (hash(s2, s1, m + 61) - .5) * l, la = lat - jv / R, lo = lon + ju / k; if (!this.marks.canteiro(la, lo)) continue; const x = (lon - n.lon) * k + ju, z = -(lat - n.lat) * R + jv, H = 6 + hash(s1, m, s2) * 5; tr.push([x, this.w.terrain(la, lo) - (x * x + z * z) / (2 * R) - .3, z, H * .8, H, H * .8, q * 6 + m, [.20, .31, .13]]); } continue; } const h = this.w.terrain(lat, lon); const sd = this.w.shore(lat, lon), bright = r > 165 && gr > 150 && r > b * 1.12; if (sd < 14 && sd > -400) { if (sd < 0) continue; } if (sd < 14 || (bright && sd < 190)) { // praia: coqueiros atrás, guarda-sóis perto do mar
         const Lx = n.size / K, at = (a, b2) => { const x = (lon - n.lon) * k + a, z = -(lat - n.lat) * R + b2, la = n.lat - z / R, lo = n.lon + x / k, t = this.w.terrain(la, lo); return [x, t - (x * x + z * z) / (2 * R), z, this.w.shore(la, lo), t]; };
         if (Math.abs(n.lat) < 46 * RAD) for (let m = 0; m < 5; m++) { const p = at((hash(s1, s2, m + 40) - .5) * Lx, (hash(s2, s1, m + 41) - .5) * Lx), t = hash(s1, m, s2); if (p[3] < 12) continue; if (p[3] > 48 && Math.abs(n.lat) < 34 * RAD && t > .84) { const H = 8 + t * 7; pm.push([p[0], p[1] - .2, p[2], H, H, H, t * 70, 1]); } else if (p[3] > 14 && p[3] < 75 && t < .6) um.push([p[0], p[1], p[2], 1, 1, 1, t * 50, t]); } continue; }
       if (h <= .3 || sd < 62) continue;
       const ur = urb[((v * 8 | 0) << 3) + (u * 8 | 0)], x = (lon - n.lon) * k, z = -(lat - n.lat) * R, y = h - (x * x + z * z) / (2 * R) - 1.2, c = [r / 255, gr / 255, b / 255];
       const lot = n.size / K, seedC = hash(s1, s2, 77), city = l > 48 && sat < 66 && gr < r + 7 && ur > .22;
       if (city && q < .35 + ur) { const dense = smoothU(ur), tall = hash(s1, 3, s2), slope = Math.abs(this.w.terrain(lat + lot / 2 / R, lon) - h) + Math.abs(this.w.terrain(lat, lon + lot / 2 / k) - h); if (slope > lot * .35) continue; grid[j * K + i] = 1;
-        if (tall > .97 && dense > .7) bl.push([x, y, z, lot * .55, 45 + hash(s2, 9) * 75, lot * .5, 0, seedC, 5]); else if (tall > .8 && dense > .45) bl.push([x, y, z, lot * .68, 14 + hash(s2, 4) * 28, lot * .55, 0, seedC, 4]);
+        const livre = tall <= .8 || !this.marks.ocupa(lat, lon, 450); if (livre && tall > .97 && dense > .7) bl.push([x, y, z, lot * .55, 45 + hash(s2, 9) * 75, lot * .5, 0, seedC, 5]); else if (livre && tall > .8 && dense > .45) bl.push([x, y, z, lot * .68, 14 + hash(s2, 4) * 28, lot * .55, 0, seedC, 4]);
         else for (let m = 0; m < 4; m++) { const t = hash(s1, s2, m + 6); if (t > .55 + dense * .45) continue; const ox = ((m & 1) - .5) * lot * .42, oz = ((m >> 1) - .5) * lot * .42; const ty = [0, 1, 0, cold ? 2 : 1, 2, 3][t * 97 % 1 * 6 | 0], W = Math.min(12.5, lot * .36), face = m >> 1 ^ (j & 1) ? 0 : Math.PI; hs.push([x + ox, y + .6, z + oz, W, [2.6, 4.9, 5, 5][ty] * W / 10.6, W * .72, face, hash(t * 999, s1), ty]); } if (hash(s1, s2, 31) > .4) tr.push([x + (i % 2 ? .42 : -.42) * lot, y + .5, z + (hash(s2, 33) - .5) * lot * .8, 3.4, 4.6, 3.4, q * 9, [.22, .33, .14]]); }
       else if (gr >= r * .97 && l < 105) { const thick = l < 62 ? 3 : l < 80 ? 1 : hash(s2, 14) > .72 ? 1 : 0; for (let m = 0; m < thick; m++) { const ju = (hash(s1, s2, m) - .5) * lot, jv = (hash(s2, s1, m) - .5) * lot, H = 4.5 + hash(s1, m, s2) * 6; (cold && hash(s1, m) > .4 ? cn : tr).push([x + ju, this.w.terrain(lat - jv / R, lon + ju / k) - (x * x + z * z) / (2 * R) - .7, z + jv, H * .75, H, H * .75, q * 6 + m, c, cold && hash(s1, m) > .4 ? 1 : 0]); } }
     }
@@ -261,17 +262,3 @@ const ins = ([x, z], y) => [x, y, z];
 const smoothU = u => clamp((u - .3) / .5, 0, 1);
 function sub(o, p) { o.matrixWorld.multiplyMatrices(p.matrixWorld, o.matrix); for (const c of o.children) { if (c.matrixAutoUpdate) c.updateMatrix(); sub(c, o); } }
 
-function landmarks(m) {
-  const mk = (la, lo, parts, fix) => { const o = new THREE.Mesh(mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p)), m.plain); o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; o.frustumCulled = false; return { lat: la * RAD, lon: lo * RAD, o, B: basis(la * RAD, lo * RAD), h: 0, fix }; };
-  const C = 0xcfcabd, iron = 0x6a5138, leg = (x, z, h, b, t) => { const g = new THREE.CylinderGeometry(t, b, h, 4); g.deleteAttribute('uv'); const s = new THREE.Matrix4().set(1, -x / h * .62, 0, x, 0, 1, 0, h / 2, 0, -z / h * .62, 1, z, 0, 0, 0, 1); g.translate(0, 0, 0); g.applyMatrix4(new THREE.Matrix4().makeTranslation(x * .69, h / 2, z * .69).multiply(new THREE.Matrix4().set(1, -x * .62 / h, 0, 0, 0, 1, 0, 0, 0, -z * .62 / h, 1, 0, 0, 0, 0, 1))); return paint(g, iron); };
-  const pyr = (w, h, x, z) => { const g = new THREE.ConeGeometry(w / Math.SQRT2, h, 4); g.deleteAttribute('uv'); g.rotateY(Math.PI / 4); g.translate(x, h / 2 - 2, z); return paint(g, 0xcbb184); };
-  const burj = []; for (let i = 0; i < 9; i++) burj.push(cyl(34 - i * 3.6, 36 - i * 3.6, 75, 0, 36 + i * 72, 0, i % 2 ? 0x9fb0ba : 0xb4c3cb, 6)); burj.push(cyl(.5, 4, 180, 0, 738, 0, 0xc8d2d6, 6));
-  return [
-    mk(-22.951916, -43.210487, [box(8, 8, 8, 0, 4, 0, 0x8f8d86), cyl(2.2, 3.3, 24, 0, 20, 0, C), box(27, 2.6, 3, 0, 27.5, 0, C), cyl(1.6, 2.2, 5, 0, 32.5, 0, C), (() => { const g = new THREE.SphereGeometry(1.9, 10, 8); g.deleteAttribute('uv'); g.translate(0, 36.4, 0); return paint(g, C); })()], 704),
-    mk(48.85826, 2.2945, [...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([a, b]) => [leg(a * 52, b * 52, 60, 13, 10), leg(a * 26, b * 26, 60, 9, 6).translate(0, 58, 0)]), box(72, 5, 72, 0, 58, 0, iron), box(40, 4, 40, 0, 116, 0, iron), cyl(4, 17, 160, 0, 196, 0, iron, 4), box(16, 5, 16, 0, 277, 0, iron), cyl(.6, 3, 48, 0, 302, 0, iron, 6)]),
-    mk(29.9792, 31.1342, [pyr(230, 139, 0, 0), pyr(215, 136, -330, 350), pyr(108, 62, -590, 730)]),
-    mk(25.197197, 55.274376, burj),
-    mk(40.689247, -74.044502, [box(46, 14, 46, 0, 7, 0, 0xa59f8f), box(18, 30, 18, 0, 29, 0, 0xb3ab98), cyl(3.6, 6, 34, 0, 61, 0, 0x6fa896), (() => { const g = new THREE.SphereGeometry(2.6, 10, 8); g.deleteAttribute('uv'); g.translate(0, 80, 0); return paint(g, 0x6fa896); })(), cyl(1, 1.2, 16, 4, 85, 0, 0x6fa896), cyl(1.4, .7, 3, 4, 94, 0, 0xe9b84a)]),
-    mk(-22.9489, -43.1563, [box(22, 8, 14, 0, 4, 0, 0xe8e4da)]),
-  ];
-}

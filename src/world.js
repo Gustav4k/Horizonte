@@ -1,7 +1,7 @@
 // Planeta em tiles: imagem Sentinel-2 + relevo Terrarium, com reserva offline embutida.
 import { uTc } from "./tex.js";
 import * as THREE from 'three';
-import { R, RAD, clamp, lerp, smooth, ecef, basis, mercX, mercY, invMercY, hash, distance, despike } from './geo.js';
+import { local, R, RAD, clamp, lerp, smooth, ecef, basis, mercX, mercY, invMercY, hash, distance, despike } from './geo.js';
 import { patch, U } from './atmosphere.js';
 import { G, GROUND_GLSL } from './ground.js';
 
@@ -18,8 +18,10 @@ const INDEX = (() => {
 })();
 
 // Linha d'água tirada da própria imagem: distância com sinal (m, + em terra, - no mar) e fração de areia em volta
-export function coastField(px, hAt, cell) {
-  const n = 65536, w = new Uint8Array(n), q = []; for (let i = 0; i < n; i++) { const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2]; if (b > r * 1.1 + 2 && b > g * .78 && r + g + b < 460) { w[i] = 1; if (b > g * 1.06) { const h = hAt(i & 255, i >> 8); if (h <= 3) { w[i] = 2; q.push(i); } } } }
+export function coastField(px, hAt, cell, ponte) { // ponte(x, y): vetor em pixels até fora do tabuleiro, ou nada
+  const n = 65536, w = new Uint8Array(n), q = [], azul = (x, y) => { const i = (y << 8) + x; return x >= 0 && y >= 0 && x < 256 && y < 256 && px[i * 4 + 2] > px[i * 4] * 1.1 + 2 && px[i * 4 + 2] > px[i * 4 + 1] * .78; };
+  for (let i = 0; i < n; i++) { const v = ponte?.(i & 255, i >> 8); if (v && azul((i & 255) + v[0], (i >> 8) + v[1]) && azul((i & 255) - v[0], (i >> 8) - v[1])) { w[i] = 2; q.push(i); continue; } // tabuleiro com mar dos dois lados é mar embaixo
+    const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2]; if (b > r * 1.1 + 2 && b > g * .78 && r + g + b < 460) { w[i] = 1; if (b > g * 1.06) { const h = hAt(i & 255, i >> 8); if (h <= 3) { w[i] = 2; q.push(i); } } } }
   if (q.length < 60) return null; while (q.length) { const i = q.pop(), x = i & 255; for (const j of [x ? i - 1 : -1, x < 255 ? i + 1 : -1, i - 256, i + 256]) if (j >= 0 && j < n && w[j] === 1 && hAt(j & 255, j >> 8) < 25) { w[j] = 2; q.push(j); } }
   const sd = new Float32Array(n), CAP = 24; for (const s of [1, -1]) { const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = (w[i] === 2) === (s > 0) ? 0 : CAP;
     const r = (i, j, k) => { if (d[j] + k < d[i]) d[i] = d[j] + k; }; for (let i = 0; i < n; i++) { const x = i & 255; if (x) r(i, i - 1, 1); if (i > 255) { r(i, i - 256, 1); if (x) r(i, i - 257, 1.41); if (x < 255) r(i, i - 255, 1.41); } }
@@ -33,9 +35,9 @@ const canvas2d = (w, h) => new OffscreenCanvas(w, h).getContext('2d', { willRead
 
 function terrainExtra(s) {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aH, aA, aC; varying float vC; varying float vA; varying float vH; varying float vS; varying vec2 vT; varying vec2 vG; attribute vec2 aG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH=aH; vC=aC; vA=aA; vS=normalize((modelMatrix*vec4(normal,0.)).xyz).y; vT=uv; vG=aG;');
-  s.uniforms.uTile = this.userData.uTile; s.uniforms.uNightMap = World.nightMap; s.uniforms.uGround = G.uGround; s.uniforms.uTc = uTc;
+  s.uniforms.uPr = World.pracas; s.uniforms.uTile = this.userData.uTile; s.uniforms.uNightMap = World.nightMap; s.uniforms.uGround = G.uGround; s.uniforms.uTc = uTc;
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying float vC;
+varying float vC; uniform vec4 uPr[16]; float hash21(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     uniform sampler2D uDetail, uNightMap, uCov; uniform vec4 uTile; uniform float uCover,uBase,uTop,uWet; uniform vec2 uCloudOff; varying float vH, vS, vA; varying vec2 vT, vG; float gWater; vec2 gB=vec2(0.);
 ${GROUND_GLSL}`)
     .replace('#include <map_fragment>', `
@@ -56,10 +58,24 @@ ${GROUND_GLSL}`)
       float f1=1.-smoothstep(120.,900.,dist);
       if(wG>.01) d+=wG*mix(gtx(q*36.,0.), gtx(q*150.,0.), f1*.6);
       if(wF>.01) d+=wF*mix(gtx(q*9.,1.), gtx(q*23.,1.), f1*.45)*1.25;
-      if(wU>.01) d+=wU*gtx(q*8.,2.)*1.06;
+      if(wU>.01){ float lg=smoothstep(2600.,4600.,dist); vec3 qt=mix(gtx(q*41.,3.)*vec3(.92,.88,.80),gtx(q*36.,0.)*vec3(.62,.80,.45),smoothstep(.42,.58,texture2D(uDetail,q*61.).r)); d+=wU*mix(qt,gtx(q*8.,2.)*1.06,lg); } // de perto há casas em 3D: quintal no chão, telhado pintado só ao longe
       vec2 qs=mix(q,vec2(q.x+q.y,vH/1200.),smoothstep(.12,.4,1.-vS)); if(wS>.01){ vec4 k1=tc(qs*420.,8.), k2=tc(qs*47.,9.); d+=wS*mix(gtx(qs*14.,3.), gtx(qs*90.,3.), f1*.6)*(1.+(k1.a-.5)*1.1*f1+(k2.a-.5)*.7); gB+=wS/sw*((k1.rg-.5)*f1+(k2.rg-.5)*.8)*1.1; }
       d/=sw; float u=wU/sw; vec3 gb=mix(g,vec3(dot(g,vec3(.33))*1.1+.035),u*.55); g=mix(g, gb*d*(1.+m1*.35), near*(1.-gWater));
-      float ru=smoothstep(.3,.6,u)*(1.-smoothstep(1800.,4200.,dist))*(1.-gWater);
+      float pr=0.; vec2 pp=vec2(0.), pc=vec2(0.); float pd=1e3; // praça em volta dos monumentos
+      for(int i=0;i<8;i++){ vec4 A=uPr[i*2], Z=uPr[i*2+1]; if(Z.z<=0.) continue; vec2 w=(vRel+cameraPosition).xz-A.xy, l=vec2(w.x*A.z-w.y*A.w,w.x*A.w+w.y*A.z)-Z.xy; float k=length(max(abs(l)-Z.zw,0.)); if(k<pd){ pd=k; pp=l; pc=Z.zw; } }
+      pr=(1.-smoothstep(60.,62.,pd))*(1.-gWater); 
+      if(pr>.01){ float e=max(fwidth(pp.x),fwidth(pp.y))+1e-3, fn=1.-smoothstep(60.,420.,dist); 
+        vec4 n2=texture2D(uDetail,pp/37.), n3=texture2D(uDetail,pp/140.), tk=tc(pp/2.6,6.), ta=tc(pp/3.1,5.);
+        vec2 j=abs(fract(pp/1.5)-.5)*1.5, J=abs(fract(pp/9.)-.5)*9.; float ju=(1.-smoothstep(.02,.02+e,min(.75-j.x,.75-j.y)))*fn, fx=1.-smoothstep(.45-e*.5,.45+e*.5,min(4.5-J.x,4.5-J.y)); // lajes de 1,5 m e faixas escuras a cada 9 m
+        float lj=hash21(floor(pp/1.5)); vec3 pd_=vec3(.30,.275,.235)*(.88+.2*n2.r+(lj-.5)*.16*fn)*(1.+(tk.a-.5)*.7*fn)*(1.-.4*ju); pd_=mix(pd_,vec3(.19,.17,.15),fx*.75);
+        vec3 gr=vec3(.062,.098,.030)*(.75+.5*n3.r)*mix(gtx(pp/11.,0.),gtx(pp/2.7,0.),.5*fn); 
+        vec2 ca=min(abs(pp),abs(abs(pp)-pc*.5-vec2(30.))); float cm=smoothstep(2.6+e,2.6,min(ca.x,ca.y)), fo=smoothstep(19.-e*.5,19.+e*.5,pd); // canteiros a partir de 19 m, cortados por caminhos
+        vec3 c=mix(pd_,gr,fo*(1.-cm)); float mf=max(1.-smoothstep(.16,.16+e,abs(pd-19.)),0.)*(1.-cm); 
+        c=mix(c,pd_,smoothstep(43.-e*.5,43.+e*.5,pd)); float ro=smoothstep(47.-e*.5,47.+e*.5,pd)*(1.-smoothstep(57.-e*.5,57.+e*.5,pd));
+        vec3 as=vec3(.060,.060,.062)*(.85+.3*n3.r)*(1.+(ta.a-.5)*.9*fn); float ang=pp.x+pp.y; as=mix(as,vec3(.46,.45,.4),(1.-smoothstep(.09,.09+e,abs(pd-52.)))*step(fract(ang/8.),.5)*.6); c=mix(c,as,ro);
+        mf=max(mf,1.-smoothstep(.14,.14+e,min(abs(pd-47.),abs(pd-57.)))); c=mix(c,vec3(.36,.35,.33),mf*.8);
+        gB=mix(gB,mix(tk.rg-.5,vec2(0.),fo*(1.-cm))*fn*.7,pr); g=mix(g,c,pr); }
+      float ru=(1.-pr)*smoothstep(.3,.6,u)*(1.-smoothstep(1800.,4200.,dist))*(1.-gWater);
       if(ru>.01){ // asfalto, calçada e sinalização desenhados em alta resolução
         vec2 c=q*16., a=c-floor(c+.5), b=abs(a), w=fwidth(c)+1e-5; float e=max(w.x,w.y), rd=min(b.x,b.y); bool alongX=b.y<b.x; float s=alongX?b.y:b.x, t=alongX?b.x:b.y, l=alongX?c.x:c.y; float cross_=step(t,.07);
         vec4 n1=texture2D(uDetail,q*2400.), n2=texture2D(uDetail,q*130.), n3=texture2D(uDetail,q*19.); float fg=1.-smoothstep(60.,420.,dist);
@@ -112,6 +128,7 @@ ${GROUND_GLSL}`)
 
 export class World {
   static nightMap = { value: null };
+  static pracas = { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }; // 8 monumentos: (x, z, cos, sen) e (centro, meia largura)
   constructor(scene, opts) {
     this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.group.matrixWorldAutoUpdate = false; scene.add(this.group);
     this.M = new Array(9); this.A = [0, 0, 0]; this.lat = this.lon = this.alt = 0;
@@ -119,12 +136,12 @@ export class World {
     this.ready = []; this.tiles = 0; this.bytes = 0; this.onTile = null; this.onDispose = null;
   }
   async init(progress) {
-    const img = async f => createImageBitmap(await (await fetch(f)).blob());
+    const img = async f => createImageBitmap(await (await local(f)).blob());
     const [bm, night, topo] = await Promise.all(['data/earth-blue-marble.jpg', 'data/earth-night.jpg', 'data/earth-topology.png'].map(img));
     this.blue = bm; const nc = canvas2d(2048, 1024); nc.drawImage(night, 0, 0, 2048, 1024); night.close();
     const t = new THREE.CanvasTexture(nc.canvas); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; World.nightMap.value = t;
     const tc = canvas2d(2048, 1024); tc.drawImage(topo, 0, 0); const d = tc.getImageData(0, 0, 2048, 1024).data; this.topo = new Uint8Array(2048 * 1024); for (let i = 0; i < this.topo.length; i++) this.topo[i] = d[i * 4];
-    this.airports = (await (await fetch('data/airports.json')).json()).map(a => ({ id: a[0], iata: a[1], name: a[2], city: a[3], cc: a[4], lat: a[5] * RAD, lon: a[6] * RAD, elev: a[7], size: a[8], runs: a[9].map(r => {
+    this.airports = (await (await local('data/airports.json')).json()).map(a => ({ id: a[0], iata: a[1], name: a[2], city: a[3], cc: a[4], lat: a[5] * RAD, lon: a[6] * RAD, elev: a[7], size: a[8], runs: a[9].map(r => {
       const o = { a: r[0], b: r[1], lat1: r[2] * RAD, lon1: r[3] * RAD, lat2: r[4] * RAD, lon2: r[5] * RAD, w: r[6], paved: r[7], lit: r[8] }; o.len = distance(o.lat1, o.lon1, o.lat2, o.lon2); return o; }) }));
     this.cells = new Map(); for (const a of this.airports) { const k = this.cell(a.lat, a.lon); (this.cells.get(k) || this.cells.set(k, []).get(k)).push(a); }
     this.roots = []; for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) this.roots.push(this.node(2, x, y));
@@ -194,7 +211,7 @@ export class World {
     const cnt = ROW * ROW + 4 * ROW, P = new Float32Array(cnt * 3), Nn = new Float32Array(cnt * 3), UV = new Float32Array(cnt * 2), G = new Float32Array(cnt * 2), H = new Float32Array(cnt), AA = new Float32Array(cnt), CC = new Float32Array(cnt).fill(400), E = ROW + 2, hs = new Float32Array(E * E), raw = new Float32Array(E * E);
     const ap = n.z >= 9 ? this.near(n.lat, n.lon, 1).filter(a => Math.abs(a.lat - n.lat) * R < n.size + 6000 && Math.abs(a.lon - n.lon) * R * Math.cos(n.lat) < n.size + 6000) : [];
     const sh = el ? n.z - ez : 0, k = 1 << sh, ox = n.x - ((n.x >> sh) << sh), oy = n.y - ((n.y >> sh) << sh);
-    if (n.z === 13 && el && bmp) { const c = this.cc ||= canvas2d(256, 256); c.drawImage(bmp, 0, 0, 256, 256); n.coast = coastField(c.getImageData(0, 0, 256, 256).data, (x, y) => el[Math.min(255, ((oy + y / 256) / k * 256) | 0) * 256 + Math.min(255, ((ox + x / 256) / k * 256) | 0)], n.size / 256); }
+    if (n.z === 13 && el && bmp) { const c = this.cc ||= canvas2d(256, 256); c.drawImage(bmp, 0, 0, 256, 256); n.coast = coastField(c.getImageData(0, 0, 256, 256).data, (x, y) => el[Math.min(255, ((oy + y / 256) / k * 256) | 0) * 256 + Math.min(255, ((ox + x / 256) / k * 256) | 0)], n.size / 256, this.ponte?.(n)); }
     let cn = n; while (cn && cn.z > 13) cn = cn.up; const co = cn?.coast, ck = 1 << (n.z - 13), cox = cn?.x, coy = cn?.y;
     for (let j = -1; j <= N + 1; j++) { const la = invMercY((n.y + j / N) * n.s);
       for (let i = -1; i <= N + 1; i++) { const lo = (n.x + i / N) * n.s * 2 * Math.PI - Math.PI; let h;
@@ -235,13 +252,16 @@ export class World {
   update(lat, lon, alt, speed = 0) { // chamar depois de frameAt
     this.frame++; this.now = performance.now(); this.cx = mercX(lon); this.cy = mercY(lat); this.agl = Math.max(1, alt - this.height(lat, lon)); this.horizon = Math.sqrt(2 * R * Math.max(alt, 2)) + 3000; this.draw = [];
     this.zCap = speed > 60000 ? 8 : speed > 20000 ? 9 : speed > 6000 ? 10 : speed > 2500 ? 11 : speed > 900 ? 12 : ZMAX;
-    if (this.offline && this.now - this.offT > 45000) { this.offT = this.now; this.get(SAT(2, 1, 1) + '?r=' + (this.now | 0)).then(() => { this.offline = false; this.fails = 0; this.onOffline?.(false); this.dropOffline(this.roots); }).catch(() => { }); }
+    if (this.offline && this.now - this.offT > 45000) this.tenta();
     for (const r of this.roots) this.visit(r);
     const b0 = performance.now(); while (this.ready.length && performance.now() - b0 < 3.5) { const r = this.ready.shift(); if (r.n.st === 1) this.build(r); else r.bmp.close?.(); }
     if (this.queue.length) { this.queue = this.queue.filter(n => { if (this.frame - n.used > 40) { n.st = 0; return false; } return true; }); this.queue.sort((a, b) => a.z * 2e4 + a.d - b.z * 2e4 - b.d); while (this.active < 12 && this.queue.length) { const n = this.queue.shift(); this.active++; this.load(n).finally(() => this.active--); } }
     for (const m of this.group.children) m.visible = false;
     for (const n of this.draw) { n.mesh.visible = true; this.place(n.mesh, n.c); }
     for (const c of this.caps) { if (Math.abs(lat) > 1.2 || alt > 2e5) { c.visible = true; this.place(c, c.userData.c); } }
+  }
+  tenta() { // o servidor de mapas voltou? resolve com sim ou não
+    this.offT = performance.now(); return this.get(SAT(2, 1, 1) + '?r=' + (this.offT | 0)).then(() => { if (this.offline) { this.offline = false; this.fails = 0; this.onOffline?.(false); this.dropOffline(this.roots); } return true; }, () => false);
   }
   dropOffline(list) { for (const n of list) { if (n.kids) this.dropOffline(n.kids); if (n.off && !n.kids) { this.free(n); n.st = 0; n.off = false; } } }
   find(lat, lon) { const x = mercX(lon), y = mercY(lat); let n = this.roots[clamp(x * 4 | 0, 0, 3) * 4 + clamp(y * 4 | 0, 0, 3)]; while (n.kids) { const k = n.kids[(x >= (n.x + .5) * n.s ? 1 : 0) + (y >= (n.y + .5) * n.s ? 2 : 0)]; if (k.st !== 2) break; n = k; } return n.st === 2 ? n : null; }
@@ -252,7 +272,7 @@ export class World {
   }
   shore(lat, lon) { const n = this.find(lat, lon); if (!n) return 400; const i = clamp(Math.round((mercX(lon) / n.s - n.x) * N), 0, N), j = clamp(Math.round((mercY(lat) / n.s - n.y) * N), 0, N); return n.sd[j * ROW + i]; }
   surface(lat, lon) { // grama possível aqui? (cor e altura relativa)
-    const n = this.find(lat, lon), out = this.sf ||= { g: 0, c: [0, 0, 0] }; out.g = 0; if (!n || n.z < 12) return out;
+    const n = this.find(lat, lon), out = this.sf ||= { g: 0, c: [0, 0, 0] }; out.g = 0; if (!n || n.z < 12 || this.praca?.(lat, lon)) return out;
     if (n !== this.sn) { if (!n.bmp) return out; const c = this.sctx ||= canvas2d(64, 64); c.drawImage(n.bmp, 0, 0, 64, 64); this.spx = c.getImageData(0, 0, 64, 64).data; this.sn = n; }
     const u = clamp((mercX(lon) / n.s - n.x) * 64 | 0, 0, 63), v = clamp((mercY(lat) / n.s - n.y) * 64 | 0, 0, 63), o = (v * 64 + u) * 4, d = this.spx, r = d[o], g = d[o + 1], b = d[o + 2]; let field = false; if (this.shore(lat, lon) < 18) return out;
     if (this.ap) { const p = this.ap; if (p.mask) { const x = (lon - p.lon) * Math.cos(p.lat) * R, z = -(lat - p.lat) * R; for (const m of p.mask) { const X = x - m[0], Z = z - m[1], a = X * m[2] + Z * m[3], c = Math.abs(-X * m[3] + Z * m[2]); if (a > m[4] && a < m[5] && c < m[6]) return out; if (m[7] && a > -100 && a < m[5] + 100 && c < 190) field = true; } } }

@@ -12,6 +12,8 @@ button:hover { border-color: var(--ink); }
 .second { background: rgba(214, 231, 233, .08); }
 .plain { border-color: transparent; color: var(--dim); }
 
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* menu */
 #menu { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 #menu > header { display: flex; align-items: center; gap: 32px; padding: 14px 28px; background: linear-gradient(rgba(8, 21, 28, .92), rgba(8, 21, 28, .66)); }
@@ -102,7 +104,8 @@ kbd { font: 600 14px Bahnschrift, "Segoe UI", sans-serif; color: var(--sock); }
 #toast.warn { background: #b8291f; }
 #clk { font-size: 20px; font-weight: 600; }
 #camB { justify-self: end; pointer-events: auto; background: rgba(8, 24, 33, .74); min-height: 30px; padding: 3px 11px; font-size: 14px; text-shadow: none; }
-#cond, #fps { font-size: 14px; }
+#cond, #net, #fps { font-size: 14px; } #net { color: var(--sock); justify-self: end; background: rgba(8, 24, 33, .74); border-radius: 4px; padding: 2px 9px; text-shadow: none; }
+#diag { white-space: pre-line; font-variant-numeric: tabular-nums; } #novato { margin-bottom: 16px; font-size: 17px; } #loadB { margin-top: 24px; }
 #pfd { width: clamp(190px, 17vw, 300px); border-radius: 4px; display: block; opacity: .95; }
 #mini { width: clamp(190px, 17vw, 300px); border-radius: 4px; display: block; opacity: .95; }
 #state { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; padding: 7px 16px; font-size: 14.5px; font-variant-numeric: tabular-nums; }
