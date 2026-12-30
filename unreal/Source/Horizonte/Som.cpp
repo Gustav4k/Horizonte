@@ -27,13 +27,14 @@ void FSintese::Gera(float* Sai, int32 Quadros)
 	const float* Q = Receita[FMath::Clamp(Tipo.load(), 0, 7)]; const float Dt = 1.f / Taxa, Ga = bAtivo ? Vol.load() : 0, Rq = FMath::Max(0.f, Rpm.load()), Tq = Pot, Aq = Pos, Vq = FMath::Min(1.4f, Vel.load() / 160), Cq = Chuva, W = bDentro ? .55f : 1; const bool bB = bBuzina, bJato = Tipo == 3 || Tipo == 4, bVento = Tipo == 7;
 	auto Gf = [&](float F) { return FMath::Tan(PI * FMath::Min(F, Taxa * .45f) * Dt); }; auto Vai = [&](float& X, float A, float T) { X += (A - X) * FMath::Min(1.f, Dt / T); }; auto Onda = [&](float& P, float F) { P += F * Dt; P -= FMath::FloorToFloat(P); return P; };
 	const float Ks = Gf(260 + 900 * R + Th * 500), Kn = Gf(FMath::Max(30.f, Q[6] + Q[7] * R)), Kr = Gf(130), Kv = Gf(300 + V * 900), Kc = Gf(bDentro ? 900 : 16000), Kb = Gf(1400), Kh = Gf(2600), Ka = Gf(420), Wa = Agua * (bDentro ? .35f : .6f); float Lx, Fx;
-	for (int32 I = 0; I < Quadros; I++)
+	Mudo = FMath::Max(Mudo, Cala.exchange(0)); for (int32 I = 0; I < Quadros; I++)
 	{
+		Mudo = FMath::Max(0.f, Mudo - Dt / 2.2f);
 		Vai(G, Ga, .15f); Vai(R, Rq, .08f); Vai(Th, Tq, .08f); Vai(Ab, Aq, .08f); Vai(V, Vq, .08f); Vai(Ch, Cq, .3f); Tm += Dt; Vai(Bz, bB && FMath::Fmod(Tm, .5) < .3 ? .05f : 0, .01f);
 		auto Ruido = [&] { Semente = Semente * 1664525u + 1013904223u; return float(int32(Semente)) / 2147483648.f; };
 		const float Fq = Q[0] + Q[1] * R, Serra = (Onda(P1, Fq) + Onda(P2, Fq * 1.009f)) * 2 - 2; Fs.Passa(Serra, Ks, .7f, Lx, Fx); float M = Lx * Q[2] * (.25f + .75f * R) * (R > .03f);
 		Fn.Passa(Ruido(), Kn, 1, Lx, Fx); M += Fx * 2 * Q[8] * R * R * (.5f + .5f * Th); const float Lf = FMath::Sin(2 * PI * Onda(Pt, Q[9] * (.4f + .6f * R))); M *= 1 + Q[10] * .5f * Lf;
-		M += FMath::Sin(2 * PI * Onda(P3, Q[3] + Q[4] * R)) * Q[5] * FMath::Min(1.f, R * 2); Fr.Passa(Ruido(), Kr, .7f, Lx, Fx); M += Lx * (Ab * 1.5f + (bJato ? R * R * .35f : 0)) * 3; Fc.Passa(M * W, Kc, .7f, Lx, Fx); float X = Lx;
+		M += FMath::Sin(2 * PI * Onda(P3, Q[3] + Q[4] * R)) * Q[5] * FMath::Min(1.f, R * 2); Fr.Passa(Ruido(), Kr, .7f, Lx, Fx); M += Lx * (Ab * 1.5f + (bJato ? R * R * .35f : 0)) * 3; Fc.Passa(M * W, Kc, .7f, Lx, Fx); float X = Lx * (1 - .8f * FMath::Min(1.f, Mudo * 1.6f));
 		Fv.Passa(Ruido(), Kv, 1.2f, Lx, Fx); X += Fx * 2 * (V * V * .2f * (bDentro ? 1.1f : .8f) + (bVento ? V * .16f : 0)); Fb.Passa(Onda(Pb, 440) < .5f ? 1.f : -1.f, Kb, .7f, Lx, Fx); X += Lx * Bz; const float Z = Ruido(); Fh.Passa(Z, Kh, .7f, Lx, Fx); X += (Z - Lx) * Ch * .05f; Fa.Passa(Ruido(), Ka, .6f, Lx, Fx); X += (Lx * 2.2f + (Z - Lx) * .05f) * Wa; /* catarata: ronco grave e chiado */
 		for (int32 K = Vozes.Num() - 1; K >= 0; K--)
 		{
@@ -50,7 +51,8 @@ void USom::Usa(const FString& Tipo) { for (int32 I = 0; I < 8; I++) if (Tipo == 
 
 void USom::Toca(const TCHAR* Qual)
 {
-	static const TMap<FString, TArray<FSintese::FToque>> L = { { TEXT("toque"), { { 1700, .35f, .5f, 3, 1 }, { 120, .3f, .7f, .7f, 0 } } }, { TEXT("trem"), { { 320, 1.4f, .22f, 2, 1 } } }, { TEXT("flap"), { { 520, .6f, .1f, 4, 1 } } }, { TEXT("clique"), { { 900, .04f, .05f, 1, 2, 700 } } }, { TEXT("anel"), { { 660, .16f, .14f, 1, 2, 990 }, { 990, .2f, .12f, 1, 2, 1320, .09f } } }, { TEXT("vitoria"), { { 523, .3f, .12f, 1, 2 }, { 659, .3f, .12f, 1, 2, 0, .11f }, { 784, .3f, .12f, 1, 2, 0, .22f }, { 1046, .4f, .12f, 1, 2, 0, .33f } } }, { TEXT("batida"), { { 90, 2.2f, 1.4f, .5f, 0 }, { 900, .9f, .6f, .5f, 1 } } }, { TEXT("piloto"), { { 700, .09f, .1f, 1, 2 }, { 520, .14f, .1f, 1, 2, 0, .11f } } }, { TEXT("estrondo"), { { 85, .55f, 1.6f, .6f, 0 }, { 420, .16f, .8f, .5f, 1 }, { 85, .55f, 1.6f, .6f, 0, 0, .18f }, { 420, .16f, .8f, .5f, 1, 0, .18f }, { 55, 2.6f, .5f, .4f, 0, 0, .3f } } } };
+	static const TMap<FString, TArray<FSintese::FToque>> L = { { TEXT("toque"), { { 1700, .35f, .5f, 3, 1 }, { 120, .3f, .7f, .7f, 0 } } }, { TEXT("trem"), { { 320, 1.4f, .22f, 2, 1 } } }, { TEXT("flap"), { { 520, .6f, .1f, 4, 1 } } }, { TEXT("clique"), { { 900, .04f, .05f, 1, 2, 700 } } }, { TEXT("anel"), { { 660, .16f, .14f, 1, 2, 990 }, { 990, .2f, .12f, 1, 2, 1320, .09f } } }, { TEXT("vitoria"), { { 523, .3f, .12f, 1, 2 }, { 659, .3f, .12f, 1, 2, 0, .11f }, { 784, .3f, .12f, 1, 2, 0, .22f }, { 1046, .4f, .12f, 1, 2, 0, .33f } } }, { TEXT("batida"), { { 90, 2.2f, 1.4f, .5f, 0 }, { 900, .9f, .6f, .5f, 1 } } }, { TEXT("piloto"), { { 700, .09f, .1f, 1, 2 }, { 520, .14f, .1f, 1, 2, 0, .11f } } }, { TEXT("estrondo"), { { 5200, .10f, 5, 1, 0 }, { 1100, .45f, 10, 1, 0 }, { 230, 1.5f, 9, 1, 0 }, { 5200, .10f, 5, 1, 0, 0, .14f }, { 1100, .55f, 10, 1, 0, 0, .14f }, { 230, 2.4f, 9, 1, 0, 0, .14f }, { 85, 4, 6, 1, 0, 0, .2f }, { 900, 0, 2.6f, 1, 13, 0, .22f } } } };
+	if (!FCString::Strcmp(Qual, TEXT("estrondo"))) { Gravacoes(); S.Cala = 1; } // onda em N: estala no nariz e de novo na cauda; o motor abaixa para o estouro aparecer
 	if (const auto* X = L.Find(Qual)) for (const auto& T : *X) S.Pedidos.Enqueue(T); else UE_LOG(LogTemp, Error, TEXT("HZ sem som %s"), Qual);
 }
 
@@ -71,5 +73,9 @@ bool USom::Prova()
 {
 	bool bBom = true; TArray<float> A; A.SetNum(96000); for (int32 I = 0; I < 8; I++) { FSintese X; X.Tipo = I; X.Rpm = 1; X.Pot = 1; X.Pos = I == 4; X.Vel = 120; X.bAtivo = true; X.Gera(A.GetData(), 96000); double E = 0; float M = 0; for (int32 K = 48000; K < 96000; K++) { E += A[K] * A[K]; M = FMath::Max(M, FMath::Abs(A[K])); } E = FMath::Sqrt(E / 48000); bBom &= E > .01 && E < .5 && M < 1 && FMath::IsFinite(E); UE_LOG(LogTemp, Display, TEXT("HZ som %s: medio %.3f, pico %.2f"), TiposSom[I], E, M); }
 	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Gravados)); I++) { FSintese X; X.bAtivo = true; X.Tipo = 7; X.Pedidos.Enqueue({ 9000, 0, 1, 1, 10 + I }); if (Gravacoes()[I].Num() < 44100) { bBom = false; continue; } X.Gera(A.GetData(), 96000); double E = 0; float M = 0; for (float V : A) { E += V * V; M = FMath::Max(M, FMath::Abs(V)); } E = FMath::Sqrt(E / 96000); bBom &= E > .02 && M < 1; UE_LOG(LogTemp, Display, TEXT("HZ som %s: medio %.3f, pico %.2f"), Gravados[I], E, M); }
+	{ // o estrondo tem de vencer o caça a pleno, com pós-combustão, e o vento de Mach 1
+		USom* C = NewObject<USom>(); auto Mede = [&](bool bToca) { C->S.Tipo = 4; C->S.Rpm = C->S.Pot = C->S.Pos = 1; C->S.Vel = 340; C->S.bAtivo = true; C->S.Gera(A.GetData(), 96000); if (bToca) C->Toca(TEXT("estrondo")); C->S.Gera(A.GetData(), 96000); double E = 0; for (int32 K = 0; K < 24000; K++) E += A[K] * A[K]; return FMath::Sqrt(E / 24000); };
+		const double Motor = Mede(false), Estouro = Mede(true); bBom &= Estouro > Motor * 2; UE_LOG(LogTemp, Display, TEXT("HZ som estrondo: %.3f contra %.3f do motor"), Estouro, Motor); TArray<uint8> W; W.Append(reinterpret_cast<const uint8*>(A.GetData()), A.Num() * 4); FFileHelper::SaveArrayToFile(W, *(FPaths::ProjectSavedDir() / TEXT("Teste/estrondo.f32")));
+	}
 	return bBom;
 }

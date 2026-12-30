@@ -157,11 +157,11 @@ private:
 	TArray<FGiro> Giros; TArray<FVector2D> RaioChama;
 
 	/** Cabine: malhas presas no olho do piloto, telas desenhadas por APainel::Telas. Medidas em cm. */
-	struct FCab { FVector Man = FVector::ZeroVector, Pot = FVector::ZeroVector; bool bVolante = false, bPuxa = false, bRelogio = false, bHeli = false, bMadeira = false; double Casco = 0, Frente = 0; } Ck; bool bDentro = false; double Ponta = 0; // Ponta: metros do centro até a ponta
+	struct FCab { FVector Man = FVector::ZeroVector, Pot = FVector::ZeroVector; bool bVolante = false, bPuxa = false, bRelogio = false, bHeli = false, bMadeira = false; double Casco = 0, Frente = 0; } Ck; bool bDentro = false; double Ponta = 0; FVector4 Borda = FVector4(0, 1, 0, 1); // Ponta: metros do centro até a ponta
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Cab; UPROPERTY() TObjectPtr<UStaticMeshComponent> Manche; UPROPERTY() TObjectPtr<UStaticMeshComponent> Manete; UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> TelaRT; UPROPERTY() TObjectPtr<UTextureRenderTarget2D> HudRT; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatTela; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatHud;
 	void Entrar(bool bEntra);
 	/** Barreira do som e calor do casco. */
-	void Barreira(float Dt); UPROPERTY() TObjectPtr<UStaticMeshComponent> Vapor; UPROPERTY() TObjectPtr<UStaticMeshComponent> Onda; double Pele = 288, Nevoa = 0, OndaT = 9, Treme = 0; bool bCone = true, bVooNovo = true; // Pele em kelvins; OndaT: segundos desde Mach 1
+	void Barreira(float Dt); UPROPERTY() TObjectPtr<UStaticMeshComponent> Vapor; UPROPERTY() TObjectPtr<UStaticMeshComponent> Plasma; UPROPERTY() TObjectPtr<UStaticMeshComponent> Onda; double Pele = 288, Nevoa = 0, OndaT = 9, Treme = 0; bool bCone = true, bVooNovo = true, bComBarra = false; // Pele em kelvins; OndaT: segundos desde Mach 1
 	double Cabo = 0, Asa = 0, Leme = 0;       // comandos suavizados
 	double RolVel = 0, Sobra = 0;
 	double VentoForca = 8, VentoFixo = -1; FVector2D VentoDir = FVector2D(-.95, -.31), Desloc = FVector2D::ZeroVector; // m/s, para onde sopra, metros que o ar já andou

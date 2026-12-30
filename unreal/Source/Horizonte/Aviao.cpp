@@ -21,6 +21,18 @@
 #include "Kismet/KismetRenderingLibrary.h"
 #include "TextureResource.h"
 #include "Fonts/FontMeasure.h"
+#include "Slate/SGameLayerManager.h"
+#include "Widgets/SWindow.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
+#include "Brushes/SlateColorBrush.h"
+#include "Brushes/SlateNoResource.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Styling/CoreStyle.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Engine/StaticMesh.h"
 #include "Camera/PlayerCameraManager.h"
@@ -158,7 +170,7 @@ bool AAviao::Montar(const FString& Id)
 			const FVector De(X.De.X, X.De.Y * S, X.De.Z), Pa(X.Para.X, X.Para.Y * S, X.Para.Z); auto* L = NewObject<USpotLightComponent>(this); L->SetupAttachment(Corpo); L->SetRelativeLocationAndRotation(De, (Pa - De).Rotation()); L->SetIntensityUnits(ELightUnits::Candelas); L->SetInnerConeAngle(X.Cone * .3f); L->SetOuterConeAngle(X.Cone); L->SetAttenuationRadius(T1 + Lg); L->SetLightColor(FLinearColor(1, .95f, .86f)); L->SetCastShadows(false); L->SetVolumetricScatteringIntensity(0); L->SetLightingChannels(false, true, false); L->SetVisibility(false); L->RegisterComponent(); Soltas.Add(L); LuzCasco.Add(L); LuzDist.Add((Pa - De).Size() / 100);
 		}
 	}
-	{ const auto &Bi = J->GetArrayField(TEXT("bmin")); Ponta = -Bi[2]->AsNumber(); }
+	{ const auto &Bi = J->GetArrayField(TEXT("bmin")), &Ba = J->GetArrayField(TEXT("bmax")); Ponta = -Bi[2]->AsNumber(); TArray<FString> Arq; IFileManager::Get().FindFiles(Arq, *(Pasta() / TEXT("*.json")), true, false); Arq.Sort(); Borda = FVector4(Arq.IndexOfByKey(F.Id + TEXT(".json")), Ba[0]->AsNumber() * 1.1, Bi[1]->AsNumber(), Ba[1]->AsNumber() - Bi[1]->AsNumber()); } // o quadro da aeronave em T_Borda (borda.py)
 	Cab = Manche = Manete = nullptr; Ck = FCab(); bDentro = false; const TSharedPtr<FJsonObject> Jc = Json(TEXT("mapa/cabines")); const TSharedPtr<FJsonObject>* Oc;
 	if (Jc && Jc->TryGetObjectField(Id, Oc))
 	{
@@ -546,9 +558,11 @@ void AAviao::Sons(float Dt)
 	static const TPair<int32, const TCHAR*> L[] = { { 500, TEXT("quinhentos") }, { 100, TEXT("cem") }, { 50, TEXT("cinquenta") }, { 40, TEXT("quarenta") }, { 30, TEXT("trinta") }, { 20, TEXT("vinte") }, { 10, TEXT("dez") } }; const double Pe = Altura / .3048; if (!F.Paira && !bSolo && !bHangar) for (const auto& X : L) { if (Pe > X.Key * 1.4 + 20) Falados.Remove(X.Key); else if (VSolo().Z < -.5 && Pe < X.Key && Pe > X.Key * .6 && !Falados.Contains(X.Key)) { Falados.Add(X.Key); Caixa->Fala(X.Value); break; } }
 }
 
+static double FixoK = 0; // kelvins, para as fotos: último campo de -HzCenas
+
 void AAviao::Barreira(float Dt)
 {
-	static const double FixoM = [] { double V = 0; FParse::Value(FCommandLine::Get(), TEXT("HzMach="), V); return V; }(), FixoK = [] { double V = 0; FParse::Value(FCommandLine::Get(), TEXT("HzCalor="), V); return V; }(); // para as fotos
+	static const double FixoM = [] { double V = 0; FParse::Value(FCommandLine::Get(), TEXT("HzMach="), V); return V; }(); // para as fotos
 	const FVector P = GetActorLocation(); const double Alt = P.Z / 100, V = Vel.Size(), M = FixoM > 0 ? FixoM : Mach, Tam = F.Tamanho, Env = FMath::Min(F.Largura * .5, Tam * .42), Umido = (1 - FMath::SmoothStep(7000., 14000., Alt)) * .75 + .25; const bool bVoa = !bHangar && !bSolo && Bateu <= 0;
 	// calor na borda de ataque: o que o ar freado entrega contra o que a pele irradia (Sutton-Graves), como no jogo antigo
 	const double Ta = Alt < 11000 ? 288.15 - .0065 * Alt : Alt < 20000 ? 216.65 : 216.65 + .001 * (Alt - 20000), Tr = Ta * (1 + .18 * M * M), Qe = 1.74e-4 * FMath::Sqrt(Ro(Alt) / .05) * V * V * V; double Lo = Ta, Hi = FMath::Max(Tr, Ta);
@@ -567,6 +581,8 @@ void AAviao::Barreira(float Dt)
 		C->SetVisibility(true); C->SetRelativeScale3D(FVector(2.6 * FMath::Max(Raio, Fundo))); auto* D = CastChecked<UMaterialInstanceDynamic>(C->GetMaterial(0)); D->SetScalarParameterValue(TEXT("Raio"), Raio); D->SetScalarParameterValue(TEXT("Fundo"), Fundo); D->SetScalarParameterValue(TEXT("Forca"), Forca);
 	};
 	const double Rv = Env * 1.5 * (1 + .02 * FMath::Sin(GetWorld()->TimeSeconds * 23)); Nuvem(Vapor, Nevoa > .01, Rv, Rv * .30, Nevoa, false); if (Vapor) Vapor->SetRelativeLocation(FVector(Tam * (.02 - .08 * FMath::SmoothStep(.95, 1.1, M)) * 100, 0, 0));
+	const bool bPlasma = Pele > 970; if (bPlasma && !Plasma) { Plasma = NewObject<UStaticMeshComponent>(this); Plasma->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"))); Plasma->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Plasma.M_Plasma"))); Plasma->SetCollisionEnabled(ECollisionEnabled::NoCollision); Plasma->SetCastShadow(false); Plasma->SetupAttachment(Corpo); Plasma->RegisterComponent(); }
+	if (Plasma) { Plasma->SetVisibility(bPlasma); Plasma->SetRelativeLocation(FVector(Ponta - Tam * .47, 0, 0) * 100); Plasma->SetRelativeScale3D(FVector(Tam * 1.06, Borda.Y * 2, 1)); }
 	const double To = OndaT / .9; Nuvem(Onda, To < 1, Env + OndaT * 150, 3 + OndaT * 14, FMath::Square(1 - To) * (.4 + .5 * Umido), true);
 }
 
@@ -580,7 +596,7 @@ void AAviao::Entrar(bool bEntra)
 	}
 	Cam->PostProcessSettings.AutoExposureMinBrightness = bEntra && Cab ? FMath::Lerp(Visual->EvMin, Visual->EvMax, .45) : Visual->EvMin; // o olho do piloto se acostuma à paisagem, não ao painel escuro
 	auto* I = MpcVento ? GetWorld()->GetParameterCollectionInstance(MpcVento) : nullptr; if (!I) return; const FVector Fr = GetActorForwardVector(), La = GetActorRightVector(); const FVector Pc = Cam->GetComponentLocation(), P = GetActorLocation(), Ol = P + GetActorQuat().RotateVector(F.Olho);
-	I->SetVectorParameterValue(TEXT("Frente"), FLinearColor(Fr)); I->SetVectorParameterValue(TEXT("Lado"), FLinearColor(La)); I->SetVectorParameterValue(TEXT("Corte"), FLinearColor(Ck.Frente, Ck.Casco, bEntra && Cab, 0)); I->SetVectorParameterValue(TEXT("Calor"), FLinearColor(FMath::Clamp((Pele - 480) / 1400, 0., 1.), Ponta + FVector::DotProduct(P - Pc, Fr) / 100, FMath::Max(1., F.Tamanho), 0));
+	I->SetVectorParameterValue(TEXT("Frente"), FLinearColor(Fr)); I->SetVectorParameterValue(TEXT("Lado"), FLinearColor(La)); I->SetVectorParameterValue(TEXT("Corte"), FLinearColor(Ck.Frente, Ck.Casco, bEntra && Cab, 0)); I->SetVectorParameterValue(TEXT("Calor"), FLinearColor(FMath::Clamp((Pele - 480) / 1400, 0., 1.6), Ponta + FVector::DotProduct(P - Pc, Fr) / 100, FMath::Max(1., F.Tamanho), FVector::DotProduct(P - Pc, La) / 100)); I->SetVectorParameterValue(TEXT("Borda"), FLinearColor(Borda.X, Borda.Y, FVector::DotProduct(P - Pc, GetActorUpVector()) / 100 + Borda.Z, Borda.W));
 }
 
 /** O aviso em vermelho do painel, que também fala e apita. */
@@ -726,9 +742,24 @@ void AAviao::Teclas()
 	Al = Pil.Alt; Ru = Pil.Rumo; Ve = Pil.Vel; Cl = Visual->Clima; Vt = NivelVento; Vi = Visual->Qual; C->InputKey(FInputKeyEventArgs::CreateSimulated(L[P].K, IE_Pressed, 1)); Solta = L[P].K; bFalta = true; Prox += L[P].Espera;
 }
 
+/** Minimizar, maximizar e fechar, no lugar da barra branca do Windows. */
+static TSharedRef<SWidget> BarraJanela()
+{
+	static const FSlateRoundedBoxBrush Quadro(FLinearColor::Transparent, 1.f, FLinearColor::White, 1.f); static const FSlateColorBrush Traco(FLinearColor::White), Claro(FLinearColor(1, 1, 1, .16f)), Aperta(FLinearColor(1, 1, 1, .28f)), Verm(FLinearColor(.80f, .03f, .02f)), Fundo(FLinearColor(.010f, .016f, .022f, .55f));
+	static const FButtonStyle Comum = FButtonStyle().SetNormal(FSlateNoResource()).SetHovered(Claro).SetPressed(Aperta), Fecha = FButtonStyle(Comum).SetHovered(Verm).SetPressed(Verm);
+	auto Botao = [](const FButtonStyle& E, const TCHAR* Nome, TSharedRef<SWidget> Icone, void (*Faz)(SWindow&)) { return SNew(SBox).WidthOverride(46).HeightOverride(34)[SNew(SButton).ButtonStyle(&E).IsFocusable(false).HAlign(HAlign_Center).VAlign(VAlign_Center).ContentPadding(0).ToolTipText(FText::FromString(Nome)).OnClicked_Lambda([Faz] { if (auto J = GEngine->GameViewport ? GEngine->GameViewport->GetWindow() : nullptr) Faz(*J); return FReply::Handled(); })[Icone]]; };
+	return SNew(SBox).HeightOverride(34).HAlign(HAlign_Right)[SNew(SBorder).BorderImage(&Fundo).Padding(0)[SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth()[Botao(Comum, TEXT("Minimizar"), SNew(SBox).WidthOverride(11).HeightOverride(1)[SNew(SImage).Image(&Traco)], [](SWindow& J) { J.Minimize(); })]
+		+ SHorizontalBox::Slot().AutoWidth()[Botao(Comum, TEXT("Maximizar ou restaurar"), SNew(SBox).WidthOverride(11).HeightOverride(11)[SNew(SImage).Image(&Quadro)], [](SWindow& J) { if (J.IsWindowMaximized()) J.Restore(); else J.Maximize(); })]
+		+ SHorizontalBox::Slot().AutoWidth()[Botao(Fecha, TEXT("Fechar"), SNew(STextBlock).Text(FText::FromString(TEXT("\u00D7"))).Font(FCoreStyle::GetDefaultFontStyle("Regular", 17)).ColorAndOpacity(FLinearColor::White), [](SWindow& J) { J.RequestDestroyWindow(); })]]];
+}
+
 void AAviao::Tick(float Dt)
 {
-	Super::Tick(Dt); if (Dt <= 0) return; if (static float Chega = 1; bEstreia && bHangar && Chega > 0 && (Chega -= Dt) <= 0) { Menu(true); Aba = 6; } /* o menu pausa tudo: antes disso a câmera ainda não está no lugar */ if (Atualiza::bAviso) { Atualiza::bAviso = false; Avisar(Atualiza::Parte > 100 ? FString::Printf(TEXT("Versão %s pronta: instale pelo menu (Esc)"), *Atualiza::Nova) : FString::Printf(TEXT("Versão %s disponível: baixe pelo menu (Esc)"), *Atualiza::Nova), 8); } static const bool bTeclas = FParse::Param(FCommandLine::Get(), TEXT("HzTeclas")); if (bTeclas) Teclas(); if (bMenu) { if (!bTeste) Comandos(Dt); if (bTeste) Teste(Dt); return; } /* em pausa: só o mar e as nuvens seguem */ Ventar(Dt);
+	Super::Tick(Dt);
+	if (auto* C = Cast<APlayerController>(GetController()); C && GEngine->GameViewport) // janela sem a barra do Windows: arrastar e três botões aparecem junto com o cursor
+		if (const bool bBarra = C->ShouldShowMouseCursor() && GEngine->GameViewport->GetWindow() && GEngine->GameViewport->GetWindow()->GetWindowMode() == EWindowMode::Windowed; bBarra != bComBarra) if (auto Camadas = GEngine->GameViewport->GetGameLayerManager()) { bComBarra = bBarra; Camadas->SetDefaultWindowTitleBarHeight(34); Camadas->SetWindowTitleBarState(BarraJanela(), EWindowTitleBarMode::Overlay, bBarra, false, bBarra); }
+	if (Dt <= 0) return; if (static float Chega = 1; bEstreia && bHangar && Chega > 0 && (Chega -= Dt) <= 0) { Menu(true); Aba = 6; } /* o menu pausa tudo: antes disso a câmera ainda não está no lugar */ if (Atualiza::bAviso) { Atualiza::bAviso = false; Avisar(Atualiza::Parte > 100 ? FString::Printf(TEXT("Versão %s pronta: instale pelo menu (Esc)"), *Atualiza::Nova) : FString::Printf(TEXT("Versão %s disponível: baixe pelo menu (Esc)"), *Atualiza::Nova), 8); } static const bool bTeclas = FParse::Param(FCommandLine::Get(), TEXT("HzTeclas")); if (bTeclas) Teclas(); if (bMenu) { if (!bTeste) Comandos(Dt); if (bTeste) Teste(Dt); return; } /* em pausa: só o mar e as nuvens seguem */ Ventar(Dt);
 	if (Bateu > 0) { Bateu -= Dt; if (Bateu <= 0) Repetir(); }
 	else
 	{
@@ -752,7 +783,7 @@ void AAviao::Tick(float Dt)
 // -HzPouso: decola e pousa sozinho com cada aeronave, usando só os comandos do jogador. Acelerado 60 vezes; com -HzReal, uma só em tempo normal e com fotos.
 void AAviao::Robo(double Dt)
 {
-	static const bool bReal = FParse::Param(FCommandLine::Get(), TEXT("HzReal")); T += Dt; if (T < 6) return; const FPista& Q = Pistas[0]; auto Tira = [&](int32 N) { if (bReal && Foto == N) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), false, false); };
+	static const bool bReal = FParse::Param(FCommandLine::Get(), TEXT("HzReal")); T += Dt; if (T < 6) return; const FPista& Q = Pistas[0]; auto Tira = [&](int32 N) { if (bReal && Foto == N) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), true, false); };
 	if (Fase < 0) { FString So; if (!bReal && FParse::Value(FCommandLine::Get(), TEXT("HzFrota="), So, false)) { TArray<FString> V; So.ParseIntoArray(V, TEXT(",")); Frota.RemoveAll([&](const FVaga& X) { return !V.Contains(X.Id); }); } if (!bReal) { Qual = 0; Montar(Frota[0].Id); } Fase = 0; TFase = 0; Comecar(0); }
 	if (bReal) Quadros.Add(FApp::GetDeltaTime() * 1000);
 	for (int32 K = 0; K < (bReal ? 1 : 60); K++)
@@ -804,7 +835,7 @@ void AAviao::Teste(float Dt)
 	static const bool bAnima = FParse::Param(FCommandLine::Get(), TEXT("HzAnima")); if (bAnima) // -HzAnima com -HzEm: neutro, flaps, trem no meio do curso, curva, cabrada com leme, freios
 	{
 		const int32 N = T < 7 ? 0 : int32((T - 7) / 1.2); bParado = true; static const FVector2D Olha = [] { double L = -150, V = 12; FParse::Value(FCommandLine::Get(), TEXT("HzLado="), L); FParse::Value(FCommandLine::Get(), TEXT("HzAlto="), V); return FVector2D(L, V); }(); Olhar = Olha; Asa = N == 3 ? 1 : 0; Cabo = N == 4 ? 1 : 0; Leme = N == 4 ? 1 : 0; Flaps = FlapT = N == 1 && F.TemFlap ? 1 : 0; TremT = N == 1 ? 1 : N == 2 ? .5 : 0; bTrem = TremT > .4; bFreio = N == 5; SplT = N == 5; Varre = N == 5; Motor = .7;
-		if (N < 6 && Foto == N && T - 7 - N * 1.2 > .8) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), false, false); if (N > 6) FPlatformMisc::RequestExit(false); return;
+		if (N < 6 && Foto == N && T - 7 - N * 1.2 > .8) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), true, false); if (N > 6) FPlatformMisc::RequestExit(false); return;
 	}
 	static const bool bPoses = FParse::Param(FCommandLine::Get(), TEXT("HzPoses")); if (bPoses) // -HzPoses com -HzEm: cada aeronave com tudo mexido de uma vez, uma foto por aeronave
 	{
@@ -812,10 +843,10 @@ void AAviao::Teste(float Dt)
 		if (F.Id != Frota[N].Id) Montar(Frota[N].Id); Olhar = ModoCam == 0 ? FVector2D(0, -5) : FVector2D(-152, -8); Asa = Leme = 1; Cabo = .7; Flaps = FlapT = F.TemFlap; TremT = .6; bTrem = true; bFreio = true; SplT = 1; Motor = .5;
 		if (Foto == N && T - 6 - N * 1.1 > .8) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/p%02d.png"), Foto++), false, false); return;
 	}
-	static const TArray<FString> Cenas = [] { FString C; TArray<FString> R; FParse::Value(FCommandLine::Get(), TEXT("HzCenas="), C); C.ParseIntoArray(R, TEXT("/")); return R; }(); if (Cenas.Num()) // -HzCenas=clima:hora:metros:lado:alto[:variável=valor]/... com -HzEm: uma foto de cada céu, sem reabrir o jogo
+	static const TArray<FString> Cenas = [] { FString C; TArray<FString> R; FParse::Value(FCommandLine::Get(), TEXT("HzCenas="), C); C.ParseIntoArray(R, TEXT("/")); return R; }(); if (Cenas.Num()) // -HzCenas=clima:hora:metros:lado:alto[:variável=valor ou kelvins do casco]/... com -HzEm: uma foto de cada céu, sem reabrir o jogo
 	{
 		const int32 N = T < 6 ? -1 : int32((T - 6) / 4); if (N < 0) return; if (N >= Cenas.Num()) { FPlatformMisc::RequestExit(false); return; }
-		TArray<FString> V; Cenas[N].ParseIntoArray(V, TEXT(":")); check(V.Num() > 4); if (Fase != N) { Fase = N; Quadros.Reset(); Visual->Escolher(0, FCString::Atoi(*V[0]), FCString::Atoi(*V[1])); FVector P = GetActorLocation(); P.Z = FCString::Atod(*V[2]) * 100; SetActorLocation(P); if (V.Num() > 5) GEngine->Exec(GetWorld(), *V[5].Replace(TEXT("="), TEXT(" "))); }
+		TArray<FString> V; Cenas[N].ParseIntoArray(V, TEXT(":")); check(V.Num() > 4); if (Fase != N) { Fase = N; Quadros.Reset(); Visual->Escolher(0, FCString::Atoi(*V[0]), FCString::Atoi(*V[1])); FVector P = GetActorLocation(); P.Z = FCString::Atod(*V[2]) * 100; SetActorLocation(P); if (V.Num() > 5 && V[5].IsNumeric()) FixoK = FCString::Atod(*V[5]); else if (V.Num() > 5) GEngine->Exec(GetWorld(), *V[5].Replace(TEXT("="), TEXT(" "))); }
 		Olhar = FVector2D(FCString::Atod(*V[3]), FCString::Atod(*V[4])); if (Foto == N && T - 10 - N * 4 > -.4) { double S = 0; for (int32 I = Quadros.Num() / 2; I < Quadros.Num(); I++) S += Quadros[I]; UE_LOG(LogTemp, Display, TEXT("HZ cena %02d %s: %.2f ms"), N, *Cenas[N], S / FMath::Max(1, Quadros.Num() - Quadros.Num() / 2)); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/c%02d.png"), Foto++), false, false); }
 		return;
 	}
@@ -826,7 +857,7 @@ void AAviao::Teste(float Dt)
 	}
 	Asa = T > 8 && T < 8.5 ? .6 : T > 15 && T < 15.7 ? -.9 : 0; Motor = T > 12 ? 1 : .8;
 	static const double Voo[] = { 7, 10.5, 14, 18, 24, 30 }, Pose[] = { 7, 7.6, 8.2, 8.8, 9.4, 10 }; const double* Hora = bParado ? Pose : Voo; static const float Demora = [] { float D = 0; FParse::Value(FCommandLine::Get(), TEXT("HzDemora="), D); return D; }(); // -HzDemora=s: espera a foto de satélite chegar pela rede
-	if (!bVarrer && !bHangar && Foto < 6 && T > Hora[Foto] + Demora) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), false, false);
+	if (!bVarrer && !bHangar && Foto < 6 && T > Hora[Foto] + Demora) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), true, false);
 	if (bVarrer && T > 7) // uma foto de cada aeronave
 	{
 		const double N = (T - 7) / 1.2; const int32 I = int32(N); if (I >= Frota.Num()) { FPlatformMisc::RequestExit(false); return; }
