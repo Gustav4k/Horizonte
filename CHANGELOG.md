@@ -2,6 +2,12 @@
 
 A linha **2.x** é o jogo atual, feito na Unreal Engine. A linha **1.x** é a versão leve, feita em three.js.
 
+## 2.0.3 · 29/12/2026
+- **Incandescência refeita** em todas as aeronaves: só o nariz e os bordos de ataque acendem, e o resto do casco mantém a pintura. A cor segue o calor: vermelho, laranja, amarelo, quase branco, roxo e azul
+- **Sonic Boom com explosão:** o estouro duplo da barreira do som agora se ouve acima do motor
+- **Janela sem a barra branca do Windows**, com botões no visual do jogo
+- O reflexo do sol no mar não mostra mais uma grade quando visto do alto
+
 ## 2.0.2 · 29/12/2026
 - **Auroras** boreal e austral nas noites perto dos polos, com três lugares novos em **Belezas naturais**: Tromsø, Islândia e Antártida
 - Na chuva e na tempestade, o avião não some mais dentro das nuvens
