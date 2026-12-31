@@ -11,6 +11,7 @@ Código da versão 2.x: o jogo em C++ (`Source/`), a configuração (`Config/`) 
 | `Source/Horizonte/Mundo.cpp` | planeta em pedaços, vegetação e colisão com o chão |
 | `Source/Horizonte/Visuais.cpp`, `Som.cpp` | hora, clima, raios e som |
 | `Source/Horizonte/Atualiza.h` | aviso e download de versão nova |
+| `Source/Horizonte/Idioma.cpp` | tradução para o inglês; as frases ficam em `Ferramentas/ingles.py` |
 | `Ferramentas/montar.py` | cria materiais e importa tudo no editor |
 | `Ferramentas/teste.sh` | voa sozinho no mudo, tira fotos e mede quadros por segundo |
 | `Ferramentas/empacota.sh` | gera o jogo e o instalador |

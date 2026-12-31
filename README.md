@@ -2,14 +2,16 @@
 
 # Horizonte
 
-**Simulador de voo no planeta real, para Windows, grátis e em português.**
+**Simulador de voo no planeta real, para Windows, grátis, em português e inglês.**
+
+[Read this in English](README.en.md)
 
 ![Voo sobre o Rio de Janeiro](docs/img/voo.webp)
 
 [![Testes](https://github.com/Gustav4k/Horizonte/actions/workflows/ci.yml/badge.svg)](https://github.com/Gustav4k/Horizonte/actions/workflows/ci.yml)
 [![Versão](https://img.shields.io/github/v/release/Gustav4k/Horizonte?label=vers%C3%A3o)](https://github.com/Gustav4k/Horizonte/releases/latest)
 
-[**Baixar a 2.0.3**](https://github.com/Gustav4k/Horizonte/releases/tag/v2.0.3) (1,70 GB) · [**Baixar a versão leve**](https://github.com/Gustav4k/Horizonte/releases/tag/v1.2.0) (148 MB) · [Página do jogo](https://gustav4k.github.io/Horizonte/)
+[**Baixar a 2.0.4**](https://github.com/Gustav4k/Horizonte/releases/tag/v2.0.4) (1,70 GB) · [**Baixar a versão leve**](https://github.com/Gustav4k/Horizonte/releases/tag/v1.2.0) (148 MB) · [Página do jogo](https://gustav4k.github.io/Horizonte/)
 
 </div>
 
@@ -17,11 +19,12 @@ Escolha uma de 36 aeronaves, do 14-Bis ao SR-71, e voe para qualquer lugar da Te
 
 ## Qual versão baixar
 
-| | **2.0.3 · atual** | **1.2.0 · leve** |
+| | **2.0.4 · atual** | **1.2.0 · leve** |
 |---|---|---|
 | Feita em | Unreal Engine 5.8 | three.js e Electron |
 | Download | 1,70 GB | 148 MB |
 | Para quem | tem placa de vídeo dedicada | quer experimentar rápido ou tem um PC mais simples |
+| Idiomas | português e inglês | português |
 | Situação | recebe as novidades | recebe só correções |
 | Código | [`unreal/`](unreal) | `src/`, `app/` e `main.cjs` |
 
@@ -37,6 +40,7 @@ O instalador não tem assinatura digital, então o Windows pode mostrar "O Windo
 - **Cockpit** com instrumentos que funcionam e câmeras externas
 - **Dia, noite e tempo:** fuso de cada lugar, lua, nuvens, chuva, neve e tempestade com raios
 - **Copiloto e piloto automático** que fazem a viagem toda, do táxi ao pouso, se você quiser
+- **Português e inglês** na 2.0.4: menus, avisos, instrumentos, etiquetas da cabine e voz. Troque na aba **Idioma** do menu
 - **Desafios:** pouso no Santos Dumont, anéis pelo Rio, Mach 10 no Darkstar, os 220 metros do 14-Bis
 - **Teclado ou controle:** Xbox nas duas versões; PlayStation e Nintendo com botões próprios na leve
 

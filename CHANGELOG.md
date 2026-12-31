@@ -2,6 +2,12 @@
 
 A linha **2.x** é o jogo atual, feito na Unreal Engine. A linha **1.x** é a versão leve, feita em three.js.
 
+## 2.0.4 · 30/12/2026
+- **Jogo em inglês:** menus, avisos, aulas, desafios, instrumentos, etiquetas da cabine e voz. A nova aba **Idioma** troca na hora, sem reiniciar
+- Na primeira abertura, o jogo segue o idioma do Windows: português se ele estiver em português, inglês nos outros casos
+- O instalador também fala inglês
+- [Página do jogo](https://gustav4k.github.io/Horizonte/en/) e [README](README.en.md) em inglês
+
 ## 2.0.3 · 29/12/2026
 - **Incandescência refeita** em todas as aeronaves: só o nariz e os bordos de ataque acendem, e o resto do casco mantém a pintura. No X-wing, a metade da frente da fuselagem e das asas acende. A cor segue o calor: vermelho, laranja, amarelo, quase branco, roxo e azul
 - **Sonic Boom com explosão:** o estouro duplo da barreira do som agora se ouve acima do motor

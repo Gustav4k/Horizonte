@@ -1,4 +1,5 @@
 #include "Som.h"
+#include "Idioma.h"
 #include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -66,7 +67,7 @@ void USom::Fala(const FString& Frase)
 {
 	if (!bVoz || S.Vol <= 0 || !FApp::CanEverRenderAudio() || FParse::Param(FCommandLine::Get(), TEXT("nosound"))) return; // teste mudo não fala
 	static ISpVoice* Voz = [] { ISpVoice* X = nullptr; CoInitializeEx(nullptr, COINIT_MULTITHREADED); CoCreateInstance(CLSID_SpVoice, nullptr, CLSCTX_ALL, IID_ISpVoice, reinterpret_cast<void**>(&X)); return X; }(); if (!Voz) return;
-	Voz->SetVolume(USHORT(S.Vol * 100)); Voz->Speak(*(TEXT("<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='pt-BR'>") + Frase + TEXT("</speak>")), SPF_ASYNC | SPF_IS_XML, nullptr);
+	Voz->SetVolume(USHORT(S.Vol * 100)); Voz->Speak(*(TEXT("<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='") + FString(Idioma::Qual ? TEXT("en-US") : TEXT("pt-BR")) + TEXT("'>") + Idioma::T(Frase) + TEXT("</speak>")), SPF_ASYNC | SPF_IS_XML, nullptr);
 }
 
 bool USom::Prova()

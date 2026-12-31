@@ -21,7 +21,15 @@ Var Atualiza
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; o Windows escolhe; fora dessas duas vale a primeira
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "PortugueseBR"
+LangString Espera ${LANG_ENGLISH} "Waiting for Horizonte to close..."
+LangString Espera ${LANG_PORTUGUESEBR} "Esperando o Horizonte fechar..."
+LangString Feche ${LANG_ENGLISH} "Close Horizonte to continue the installation."
+LangString Feche ${LANG_PORTUGUESEBR} "Feche o Horizonte para continuar a instalação."
+LangString Aberto ${LANG_ENGLISH} "Horizonte is still running."
+LangString Aberto ${LANG_PORTUGUESEBR} "O Horizonte continua aberto."
 Function .onInit
   ${GetParameters} $0
   ClearErrors
@@ -50,12 +58,12 @@ Section
       FileClose $1
       ${Break}
     ${EndIf}
-    DetailPrint "Esperando o Horizonte fechar..."
+    DetailPrint "$(Espera)"
     Sleep 1000
     IntOp $2 $2 + 1
     ${If} $2 > 60
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Feche o Horizonte para continuar a instalação." /SD IDCANCEL IDRETRY tentar
-      Abort "O Horizonte continua aberto."
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(Feche)" /SD IDCANCEL IDRETRY tentar
+      Abort "$(Aberto)"
       tentar:
       StrCpy $2 0
     ${EndIf}
