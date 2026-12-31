@@ -438,7 +438,7 @@ if 'avioes' in FASE:
         d = os.path.basename(f)[:-5]
         if not SO or d in SO: aviao(d); vesteAviao(d); unreal.SystemLibrary.collect_garbage()
 if 'noite' in FASE: textura(f'{G}T_Lua.png', '/Game/Texturas', 'T_Lua', True, unreal.TextureCompressionSettings.TC_BC7)
-if 'cabines' in FASE: textura(R + 'Dados/cabines/chaves.png', '/Game/TexAvioes', 'T_Chaves')
+if 'cabines' in FASE or 'ingles' in FASE: textura(R + 'Dados/cabines/chaves.png', '/Game/TexAvioes', 'T_Chaves'); textura(R + 'Dados/cabines/chaves_en.png', '/Game/TexAvioes', 'T_ChavesEn')
 if 'borda' in FASE: textura(G + 'T_Borda.png', '/Game/Texturas', 'T_Borda', False, unreal.TextureCompressionSettings.TC_GRAYSCALE)
 if 'materiais' in FASE: todos_materiais()
 if 'aero' in FASE: # Ferramentas/aero.py e aero_kit.py; sem filtro, só o que é novo ou mudou

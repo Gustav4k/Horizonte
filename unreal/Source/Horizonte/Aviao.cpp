@@ -3,6 +3,7 @@
 #include "Mundo.h"
 #include "Som.h"
 #include "Atualiza.h"
+#include "Idioma.h"
 #include "ProceduralMeshComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -179,7 +180,7 @@ bool AAviao::Montar(const FString& Id)
 		if (Id != TEXT("bis14") && Id != TEXT("fantasticar") && Id != TEXT("p51") && Id != TEXT("a29")) { Ck.Frente = 1e5; for (const auto& Gi : Giros) if (Gi.Eixo.X > .5 && FMath::Abs(Gi.C->GetRelativeLocation().Y) < 30) Ck.Frente = Gi.C->GetRelativeLocation().X - F.Olho.X - 35; }
 		if (!TelaRT) { TelaRT = UKismetRenderingLibrary::CreateRenderTarget2D(this, 1024, 512, RTF_RGBA8_SRGB, FLinearColor::Black, true); HudRT = UKismetRenderingLibrary::CreateRenderTarget2D(this, 512, 512, RTF_RGBA8_SRGB, FLinearColor::Black, true); MatTela = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Tela.M_Tela")), this); MatHud = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Hud.M_Hud")), this); MatTela->SetTextureParameterValue(TEXT("Tela"), TelaRT); MatHud->SetTextureParameterValue(TEXT("Tela"), HudRT); }
 		auto Parte = [&](const TCHAR* N, const FVector& Em) { UStaticMeshComponent* C = Peca(Nome(N)); if (!C) return C; C->SetRelativeLocation(Em); C->SetVisibility(false); const TArray<FName> Vs = C->GetMaterialSlotNames(); for (int32 I = 0; I < Vs.Num(); I++) if (Vs[I].ToString().StartsWith(TEXT("tela"))) C->SetMaterial(I, MatTela); else if (Vs[I].ToString().StartsWith(TEXT("hud"))) C->SetMaterial(I, MatHud); return C; };
-		Cab = Parte(TEXT("cab"), F.Olho); Manche = Parte(TEXT("cabman"), Ck.Man); Manete = Parte(TEXT("cabpot"), Ck.Pot);
+		Cab = Parte(TEXT("cab"), F.Olho); Manche = Parte(TEXT("cabman"), Ck.Man); Manete = Parte(TEXT("cabpot"), Ck.Pot); Etiquetas();
 	}
 	else UE_LOG(LogTemp, Error, TEXT("HZ sem cabine %s"), *Id);
 	Corpo->SetLightingChannels(true, true, false); for (auto& C : Soltas) if (auto* S = Cast<UStaticMeshComponent>(C)) S->SetLightingChannels(true, true, false);
@@ -214,7 +215,7 @@ void AAviao::BeginPlay()
 	if (const auto J = Json(TEXT("mapa/sons"))) for (const auto& X : J->Values) TiposSom.Add(FString(X.Key), X.Value->AsString()); else UE_LOG(LogTemp, Error, TEXT("HZ sem mapa/sons.json"));
 	bCopiloto = FParse::Param(FCommandLine::Get(), TEXT("HzCopiloto")); FParse::Value(FCommandLine::Get(), TEXT("HzCam="), ModoCam); bMapa = FParse::Value(FCommandLine::Get(), TEXT("HzMapa="), MapaKm); bFumaca = FParse::Param(FCommandLine::Get(), TEXT("HzFumaca")); bRobo = bCopiloto || FParse::Param(FCommandLine::Get(), TEXT("HzPouso")); const bool bVerHangar = FParse::Param(FCommandLine::Get(), TEXT("HzHangar")); if (bRobo || bVerHangar) bTeste = true;
 	bEstreia = FParse::Param(FCommandLine::Get(), TEXT("HzEstreia")) || !bTeste && !bParado && !GConfig->DoesSectionExist(TEXT("Horizonte"), GGameUserSettingsIni); // nada guardado ainda: primeira vez da pessoa
-	Guardar(true); int32 Q0 = 0; if (FParse::Value(FCommandLine::Get(), TEXT("HzQualidade="), Q0)) Qualidade = FMath::Clamp(Q0, 0, 3); Graficos();
+	if (!FParse::Value(FCommandLine::Get(), TEXT("HzIdioma="), Idioma::Qual)) Idioma::Qual = !FPlatformMisc::GetDefaultLocale().StartsWith(TEXT("pt")); Guardar(true); int32 Q0 = 0; if (FParse::Value(FCommandLine::Get(), TEXT("HzQualidade="), Q0)) Qualidade = FMath::Clamp(Q0, 0, 3); Graficos();
 	Montar(Aeronave); Caixa->Start(); { FString Sg; if (FParse::Value(FCommandLine::Get(), TEXT("HzPista="), Sg)) { Pista = FMath::Max(0, Pistas.IndexOfByPredicate([&](const FPista& Q) { return Q.Sigla == Sg; })); } int32 Ds = -1; if (FParse::Value(FCommandLine::Get(), TEXT("HzDesafio="), Ds) && Desafios().IsValidIndex(Ds)) return Desafiar(Ds); }
 	if ((UE_BUILD_SHIPPING && !bTeste) || FParse::Param(FCommandLine::Get(), TEXT("HzAtualiza"))) Atualiza::Procura();
 	if (Pistas.Num() && (bVerHangar || !bTeste && !bParado)) Hangar(); else Comecar(2);
@@ -747,7 +748,7 @@ static TSharedRef<SWidget> BarraJanela()
 {
 	static const FSlateRoundedBoxBrush Quadro(FLinearColor::Transparent, 1.f, FLinearColor::White, 1.f); static const FSlateColorBrush Traco(FLinearColor::White), Claro(FLinearColor(1, 1, 1, .16f)), Aperta(FLinearColor(1, 1, 1, .28f)), Verm(FLinearColor(.80f, .03f, .02f)), Fundo(FLinearColor(.010f, .016f, .022f, .55f));
 	static const FButtonStyle Comum = FButtonStyle().SetNormal(FSlateNoResource()).SetHovered(Claro).SetPressed(Aperta), Fecha = FButtonStyle(Comum).SetHovered(Verm).SetPressed(Verm);
-	auto Botao = [](const FButtonStyle& E, const TCHAR* Nome, TSharedRef<SWidget> Icone, void (*Faz)(SWindow&)) { return SNew(SBox).WidthOverride(46).HeightOverride(34)[SNew(SButton).ButtonStyle(&E).IsFocusable(false).HAlign(HAlign_Center).VAlign(VAlign_Center).ContentPadding(0).ToolTipText(FText::FromString(Nome)).OnClicked_Lambda([Faz] { if (auto J = GEngine->GameViewport ? GEngine->GameViewport->GetWindow() : nullptr) Faz(*J); return FReply::Handled(); })[Icone]]; };
+	auto Botao = [](const FButtonStyle& E, const TCHAR* Nome, TSharedRef<SWidget> Icone, void (*Faz)(SWindow&)) { return SNew(SBox).WidthOverride(46).HeightOverride(34)[SNew(SButton).ButtonStyle(&E).IsFocusable(false).HAlign(HAlign_Center).VAlign(VAlign_Center).ContentPadding(0).ToolTipText_Lambda([Nome] { return FText::FromString(Idioma::T(Nome)); }).OnClicked_Lambda([Faz] { if (auto J = GEngine->GameViewport ? GEngine->GameViewport->GetWindow() : nullptr) Faz(*J); return FReply::Handled(); })[Icone]]; };
 	return SNew(SBox).HeightOverride(34).HAlign(HAlign_Right)[SNew(SBorder).BorderImage(&Fundo).Padding(0)[SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth()[Botao(Comum, TEXT("Minimizar"), SNew(SBox).WidthOverride(11).HeightOverride(1)[SNew(SImage).Image(&Traco)], [](SWindow& J) { J.Minimize(); })]
 		+ SHorizontalBox::Slot().AutoWidth()[Botao(Comum, TEXT("Maximizar ou restaurar"), SNew(SBox).WidthOverride(11).HeightOverride(11)[SNew(SImage).Image(&Quadro)], [](SWindow& J) { if (J.IsWindowMaximized()) J.Restore(); else J.Maximize(); })]
@@ -852,8 +853,8 @@ void AAviao::Teste(float Dt)
 	}
 	int32 QualMenu = 0; if (FParse::Value(FCommandLine::Get(), TEXT("HzMenu="), QualMenu) && T > 6) // -HzMenu=0: uma foto de cada aba, depois mexe em todas as escolhas
 	{
-		if (!bMenu) Menu(true); const int32 N = int32((T - 6) / 1.5); Aba = FMath::Min(N, 6); if (N == 3) bTeclasControle = QualMenu > 0; if (Foto == N && N < 7 && T - 6 - N * 1.5 > 1.1) { Item = FMath::Min(1, Itens().Num() - 1); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), true, false); }
-		if (N > 6) { int32 K = 0; for (Aba = 0; Aba < 7; Aba++) for (int32 I = 0; I < Itens().Num(); I++) { const FItem X = Itens()[I]; for (int32 O = 0; O < X.Ops.Num(); O++) { Itens()[I].Muda(O); check(Itens()[I].Atual == O); K++; } if (X.Ops.Num()) Itens()[I].Muda(X.Atual); } UE_LOG(LogTemp, Display, TEXT("HZ menu ok, %d escolhas, som %s"), K, USom::Prova() ? TEXT("ok") : TEXT("RUIM")); FPlatformMisc::RequestExit(false); } return;
+		if (!bMenu) Menu(true); const int32 N = int32((T - 6) / 1.5); Aba = FMath::Min(N, 7); if (N == 3) bTeclasControle = QualMenu > 0; if (Foto == N && N < 8 && T - 6 - N * 1.5 > 1.1) { Item = FMath::Min(1, Itens().Num() - 1); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Teste/f%d.png"), Foto++), true, false); }
+		if (N > 7) { int32 K = 0; for (Aba = 0; Aba < 8; Aba++) for (int32 I = 0; I < Itens().Num(); I++) { const FItem X = Itens()[I]; for (int32 O = 0; O < X.Ops.Num(); O++) { Itens()[I].Muda(O); check(Itens()[I].Atual == O); K++; } if (X.Ops.Num()) Itens()[I].Muda(X.Atual); } UE_LOG(LogTemp, Display, TEXT("HZ menu ok, %d escolhas, som %s"), K, USom::Prova() ? TEXT("ok") : TEXT("RUIM")); FPlatformMisc::RequestExit(false); } return;
 	}
 	Asa = T > 8 && T < 8.5 ? .6 : T > 15 && T < 15.7 ? -.9 : 0; Motor = T > 12 ? 1 : .8;
 	static const double Voo[] = { 7, 10.5, 14, 18, 24, 30 }, Pose[] = { 7, 7.6, 8.2, 8.8, 9.4, 10 }; const double* Hora = bParado ? Pose : Voo; static const float Demora = [] { float D = 0; FParse::Value(FCommandLine::Get(), TEXT("HzDemora="), D); return D; }(); // -HzDemora=s: espera a foto de satélite chegar pela rede
@@ -875,12 +876,19 @@ void AAviao::Teste(float Dt)
 	}
 }
 
-namespace { const TCHAR* const Abas[] = { TEXT("Voo"), TEXT("Clima e hora"), TEXT("Gráficos"), TEXT("Comandos"), TEXT("Opções"), TEXT("Aeronave"), TEXT("Desafios") }; const TCHAR* const Ini = TEXT("Horizonte"); }
+namespace { const TCHAR* const Abas[] = { TEXT("Voo"), TEXT("Clima e hora"), TEXT("Gráficos"), TEXT("Comandos"), TEXT("Opções"), TEXT("Aeronave"), TEXT("Desafios"), TEXT("Idioma") }; const TCHAR* const Ini = TEXT("Horizonte"); }
 
 void AAviao::Menu(bool bAbre)
 {
 	bMenu = bAbre; Item = 0; auto* C = Cast<APlayerController>(GetController()); if (!C) return; C->SetShowMouseCursor(bAbre); C->FlushPressedKeys();
 	if (bAbre) C->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock)); else { C->SetInputMode(FInputModeGameOnly()); Guardar(false); }
+}
+
+/** As palavras gravadas nos painéis da cabine, no idioma escolhido. */
+void AAviao::Etiquetas()
+{
+	UTexture* X = LoadObject<UTexture>(nullptr, Idioma::Qual ? TEXT("/Game/TexAvioes/T_ChavesEn.T_ChavesEn") : TEXT("/Game/TexAvioes/T_Chaves.T_Chaves")); if (!X) { UE_LOG(LogTemp, Error, TEXT("HZ sem etiquetas da cabine")); return; }
+	for (UStaticMeshComponent* C : { Cab.Get(), Manche.Get(), Manete.Get() }) if (C) for (int32 I = 0; I < C->GetNumMaterials(); I++) if (C->GetMaterialSlotNames()[I].ToString().StartsWith(TEXT("cabine"))) if (auto* M = C->CreateDynamicMaterialInstance(I)) M->SetTextureParameterValue(TEXT("TCha"), X); // devolve a mesma se já for dinâmica
 }
 
 TArray<AAviao::FItem> AAviao::Itens()
@@ -894,7 +902,7 @@ TArray<AAviao::FItem> AAviao::Itens()
 		Botao(TEXT("Continuar"), [] {}); Botao(bHangar ? TEXT("Voar") : TEXT("Recomeçar"), [this] { Repetir(); }); if (!bHangar) { Botao(Pil.Modo ? TEXT("Assumir o comando") : TEXT("Passar ao copiloto"), [this] { Copiloto(Pil.Modo == 0); }); Botao(TEXT("Voltar ao hangar"), [this] { Hangar(); }); }
 		Escolha(TEXT("Começar"), { TEXT("Na pista"), TEXT("Na final"), TEXT("No ar") }, Comeco); if (Pistas.Num()) { Lugares(TEXT("Aeroporto de partida"), Pista, false); Lugares(TEXT("Destino"), Destino, true); }
 		FItem Bz{ TEXT("Belezas naturais"), { TEXT("Escolher") }, Beleza + 1, [this](int32 O) { Beleza = O - 1; } }; for (const FBeleza& X : Mundo->Belezas) Bz.Ops.Add(X.Nome); L.Add(Bz); if (Mundo->Belezas.IsValidIndex(Beleza)) Botao(TEXT("Voar até lá"), [this] { Comeco = 2; if (Mundo->Belezas[Beleza].Nome.StartsWith(TEXT("Aurora"))) Escolhe(2, 8); /* de dia não há aurora */ Repetir(); });
-		if (Atualiza::Nova.Len()) L.Add({ Atualiza::Parte < 0 ? FString::Printf(TEXT("Baixar versão %s (%.1f GB)"), *Atualiza::Nova, Atualiza::Bytes / 1e9) : Atualiza::Parte > 100 ? FString::Printf(TEXT("Instalar %s e reiniciar"), *Atualiza::Nova) : Atualiza::Parte == 100 ? FString::Printf(TEXT("Conferindo %s"), *Atualiza::Nova) : FString::Printf(TEXT("Baixando %s: %d%%"), *Atualiza::Nova, Atualiza::Parte), {}, 0, [this](int32) { if (Atualiza::Parte < 0) Atualiza::Baixa(); else if (Atualiza::Parte > 100 && Atualiza::Instala()) { Guardar(false); UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false); } } });
+		if (Atualiza::Nova.Len()) L.Add({ Atualiza::Parte < 0 ? FString::Printf(TEXT("Baixar versão %s (%s GB)"), *Atualiza::Nova, *FString::Printf(TEXT("%.1f"), Atualiza::Bytes / 1e9).Replace(TEXT("."), TEXT(","))) : Atualiza::Parte > 100 ? FString::Printf(TEXT("Instalar %s e reiniciar"), *Atualiza::Nova) : Atualiza::Parte == 100 ? FString::Printf(TEXT("Conferindo %s"), *Atualiza::Nova) : FString::Printf(TEXT("Baixando %s: %d%%"), *Atualiza::Nova, Atualiza::Parte), {}, 0, [this](int32) { if (Atualiza::Parte < 0) Atualiza::Baixa(); else if (Atualiza::Parte > 100 && Atualiza::Instala()) { Guardar(false); UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false); } } });
 		L.Add({ TEXT("Sair do jogo"), {}, 0, [this](int32) { Guardar(false); UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false); } });
 	}
 	else if (Aba == 1)
@@ -924,6 +932,7 @@ TArray<AAviao::FItem> AAviao::Itens()
 		Escolha(TEXT("Combustível"), { TEXT("10%"), TEXT("25%"), TEXT("60%"), TEXT("100%") }, Combustivel, true); Escolha(TEXT("Carga"), { TEXT("Vazia"), TEXT("Metade"), TEXT("Cheia") }, Carga, true); Escolha(TEXT("Força do motor"), { TEXT("80%"), TEXT("100%"), TEXT("125%"), TEXT("150%") }, Potencia, true);
 		FItem S{ TEXT("Cor da fumaça"), {}, CorFumaca, [this](int32 O) { CorFumaca = O; } }; for (const auto& X : Fumos) S.Ops.Add(X.Key); L.Add(S);
 	}
+	else if (Aba == 7) L.Add({ TEXT("Idioma"), { TEXT("Português"), TEXT("English") }, Idioma::Qual, [this](int32 O) { Idioma::Qual = O; Etiquetas(); } });
 	else for (int32 I = 0; I < Desafios().Num(); I++) { const FDesafio& X = Desafios()[I]; Botao(X.Nome, [this, I] { Desafiar(I); }, X.Sub); }
 	return L;
 }
@@ -954,7 +963,7 @@ void AAviao::Graficos()
 void AAviao::Guardar(bool bLer)
 {
 	if (bTeste || bParado || FParse::Param(FCommandLine::Get(), TEXT("HzTeclas"))) return; int32 V = Visual->Qual, C = Visual->Clima, H = Visual->Hora; auto N = [&](const TCHAR* K, int32& X, int32 Max) { if (bLer) { GConfig->GetInt(Ini, K, X, GGameUserSettingsIni); X = FMath::Clamp(X, 0, Max); } else GConfig->SetInt(Ini, K, X, GGameUserSettingsIni); }; auto B = [&](const TCHAR* K, bool& X) { int32 I = X; N(K, I, 1); X = I > 0; };
-	N(TEXT("Visual"), V, UVisuais::Nomes(0).Num() - 1); N(TEXT("Clima"), C, UVisuais::Nomes(1).Num() - 1); N(TEXT("Hora"), H, UVisuais::Nomes(2).Num() - 1); N(TEXT("Vento"), NivelVento, 3); N(TEXT("Qualidade"), Qualidade, 3); N(TEXT("Limite"), Limite, 3); N(TEXT("Cam"), ModoCam, 5); N(TEXT("Volume"), Volume, 4); N(TEXT("Nitidez"), Nitidez, 2); N(TEXT("Fumaca"), CorFumaca, UE_ARRAY_COUNT(Fumos) - 1); N(TEXT("Tinta"), Tinta, UE_ARRAY_COUNT(Tintas) - 1); N(TEXT("Acabamento"), Acab, 5); B(TEXT("Nivela"), bNivela); B(TEXT("Voz"), bVoz); B(TEXT("Vibra"), bVibra); if (Des.Qual < 0) { N(TEXT("Combustivel"), Combustivel, 3); N(TEXT("Carga"), Carga, 2); N(TEXT("Potencia"), Potencia, 3); } for (const FDesafio& X : Desafios()) N(*(TEXT("Nota_") + X.Id), Notas.FindOrAdd(X.Id), 3); B(TEXT("Metrico"), bMetrico); B(TEXT("Inverte"), bInverte); B(TEXT("Fps"), bFps); B(TEXT("Painel"), bPainel);
+	N(TEXT("Visual"), V, UVisuais::Nomes(0).Num() - 1); N(TEXT("Clima"), C, UVisuais::Nomes(1).Num() - 1); N(TEXT("Hora"), H, UVisuais::Nomes(2).Num() - 1); N(TEXT("Vento"), NivelVento, 3); N(TEXT("Qualidade"), Qualidade, 3); N(TEXT("Limite"), Limite, 3); N(TEXT("Cam"), ModoCam, 5); N(TEXT("Volume"), Volume, 4); N(TEXT("Nitidez"), Nitidez, 2); N(TEXT("Fumaca"), CorFumaca, UE_ARRAY_COUNT(Fumos) - 1); N(TEXT("Tinta"), Tinta, UE_ARRAY_COUNT(Tintas) - 1); N(TEXT("Acabamento"), Acab, 5); B(TEXT("Nivela"), bNivela); B(TEXT("Voz"), bVoz); B(TEXT("Vibra"), bVibra); if (Des.Qual < 0) { N(TEXT("Combustivel"), Combustivel, 3); N(TEXT("Carga"), Carga, 2); N(TEXT("Potencia"), Potencia, 3); } for (const FDesafio& X : Desafios()) N(*(TEXT("Nota_") + X.Id), Notas.FindOrAdd(X.Id), 3); N(TEXT("Idioma"), Idioma::Qual, 1); B(TEXT("Metrico"), bMetrico); B(TEXT("Inverte"), bInverte); B(TEXT("Fps"), bFps); B(TEXT("Painel"), bPainel);
 	if (bLer) return Visual->Escolher(V, C, H); GConfig->Flush(false, GGameUserSettingsIni);
 }
 
@@ -963,8 +972,8 @@ AHorizonteModo::AHorizonteModo() { DefaultPawnClass = AAviao::StaticClass(); HUD
 namespace
 {
 	FSlateFontInfo Letra(float Px, const TCHAR* Peso = TEXT("Regular")) { static UFont* F = [] { UFont* X = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/Roboto.Roboto")); if (X) X->AddToRoot(); return X; }(); return FSlateFontInfo(F, Px * .75f, Peso); }
-	float Mede(const FString& S, const FSlateFontInfo& L) { return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(S, L).X; }
-	void Escreve(UCanvas* C, const FString& S, const FSlateFontInfo& L, FLinearColor Cor, float X, float Y) { FCanvasTextItem I(FVector2D(X, Y), FText::FromString(S), L, Cor); I.EnableShadow(FLinearColor(0, 0, 0, .45f * Cor.A)); C->DrawItem(I); }
+	float Mede(const FString& S, const FSlateFontInfo& L) { return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Idioma::T(S), L).X; }
+	void Escreve(UCanvas* C, const FString& S, const FSlateFontInfo& L, FLinearColor Cor, float X, float Y) { FCanvasTextItem I(FVector2D(X, Y), FText::FromString(Idioma::T(S)), L, Cor); I.EnableShadow(FLinearColor(0, 0, 0, .45f * Cor.A)); C->DrawItem(I); }
 	void Faixa(UCanvas* C, FLinearColor Cor, float X, float Y, float L, float A) { FCanvasTileItem I(FVector2D(X, Y), FVector2D(L, A), Cor); I.BlendMode = SE_BLEND_Translucent; C->DrawItem(I); }
 	FString Dec(double V, const TCHAR* U, int32 Casas = 1) { return FString::Printf(TEXT("%.*f %s"), Casas, V, U).Replace(TEXT("."), TEXT(",")); }
 	FString Milhar(double V) { FString S = FString::FromInt(FMath::RoundToInt(V)); for (int32 I = S.Len() - 3; I > 0; I -= 3) S.InsertAt(I, TEXT(".")); return S; }
@@ -978,13 +987,13 @@ void APainel::DesenhaHangar(const AAviao* A)
 	float Y = 64 * E; for (const auto& K : Categorias) { const bool bEsta = K.Key == F.Cat; if (bEsta) Faixa(Canvas, Ambar, X0, Y + 5 * E, 4 * E, 24 * E); Escreve(Canvas, K.Value, Letra(22 * E, bEsta ? TEXT("Bold") : TEXT("Regular")), bEsta ? Branco : Fraco, X0 + 18 * E, Y); Y += 36 * E; }
 	Y = 380 * E; float Px = 62 * E; while (Px > 30 * E && Mede(F.Nome, Letra(Px, TEXT("Bold"))) > 640 * E) Px -= 2 * E; Escreve(Canvas, F.Nome, Letra(Px, TEXT("Bold")), Branco, X0, Y); Y += Px * 1.25f + 4 * E;
 	Escreve(Canvas, F.Era, Letra(22 * E), Ambar, X0, Y); Y += 44 * E;
-	TArray<FString> Pal; F.Desc.ParseIntoArray(Pal, TEXT(" ")); FString Linha; const FSlateFontInfo Ld = Letra(23 * E); for (const FString& P : Pal) { const FString N = Linha.IsEmpty() ? P : Linha + TEXT(" ") + P; if (Mede(N, Ld) > 540 * E) { Escreve(Canvas, Linha, Ld, Branco, X0, Y); Y += 32 * E; Linha = P; } else Linha = N; } Escreve(Canvas, Linha, Ld, Branco, X0, Y); Y += 56 * E;
+	TArray<FString> Pal; Idioma::T(F.Desc).ParseIntoArray(Pal, TEXT(" ")); FString Linha; const FSlateFontInfo Ld = Letra(23 * E); for (const FString& P : Pal) { const FString N = Linha.IsEmpty() ? P : Linha + TEXT(" ") + P; if (Mede(N, Ld) > 540 * E) { Escreve(Canvas, Linha, Ld, Branco, X0, Y); Y += 32 * E; Linha = P; } else Linha = N; } Escreve(Canvas, Linha, Ld, Branco, X0, Y); Y += 56 * E;
 	const TPair<FString, FString> L[] = { { TEXT("Cruzeiro"), FString::Printf(TEXT("%s kt   %s km/h"), *Milhar(F.Cruzeiro), *Milhar(F.Cruzeiro * 1.852)) }, { TEXT("Teto"), FString::Printf(TEXT("%s ft"), *Milhar(F.Teto)) }, { TEXT("Envergadura"), Dec(F.Largura, TEXT("m")) }, { TEXT("Comprimento"), Dec(F.Tamanho, TEXT("m")) }, { TEXT("Peso"), FString::Printf(TEXT("%s kg"), *Milhar(F.Massa)) }, { TEXT("Sai do chão"), F.Paira ? FString(TEXT("na vertical")) : FString::Printf(TEXT("%.0f kt"), F.VRodar() / Nos) } };
 	for (const auto& P : L) { if (F.Paira && P.Key == TEXT("Envergadura")) continue; Escreve(Canvas, P.Key, Letra(21 * E), Fraco, X0, Y); Escreve(Canvas, P.Value, Letra(21 * E, TEXT("Bold")), Branco, X0 + 190 * E, Y); Y += 33 * E; }
 	const int32 N = A->Frota.Num(), Q = A->Qual; int32 De = 0, Em = 0; for (int32 I = 0; I < N; I++) if (A->Frota[I].Cat == F.Cat) { De++; if (I <= Q) Em++; }
 	Y = Canvas->SizeY - 146 * E; Escreve(Canvas, FString::Printf(TEXT("%d de %d    antes: %s    depois: %s"), Em, De, *A->Frota[(Q + N - 1) % N].Nome, *A->Frota[(Q + 1) % N].Nome), Letra(20 * E), Fraco, X0, Y);
 	const TPair<FString, FString> K1[] = { { TEXT("Setas"), TEXT("trocar") }, { TEXT("Enter"), TEXT("decolar") }, { TEXT("L"), TEXT("pousar") }, { TEXT("Espaço"), TEXT("já voando") }, { TEXT("T"), TEXT("visual") }, { TEXT("Mouse"), TEXT("girar") }, { TEXT("Esc"), TEXT("menu") } }, K2[] = { { TEXT("Direcional"), TEXT("trocar") }, { TEXT("A"), TEXT("decolar") }, { TEXT("X"), TEXT("pousar") }, { TEXT("Y"), TEXT("já voando") }, { TEXT("RB"), TEXT("visual") }, { TEXT("Analógico direito"), TEXT("girar") }, { TEXT("Start"), TEXT("menu") } };
-	float X = X0; Y += 48 * E; for (int32 I = 0; I < 7; I++) { const auto& P = A->bControle ? K2[I] : K1[I]; const FSlateFontInfo B = Letra(21 * E, TEXT("Bold")), R = Letra(21 * E); const float La = Mede(P.Key, B) + 20 * E; Faixa(Canvas, I == 1 ? Ambar : FLinearColor(1, 1, 1, .16f), X, Y - 4 * E, La, 34 * E); FCanvasTextItem It(FVector2D(X + 10 * E, Y), FText::FromString(P.Key), B, I == 1 ? FLinearColor(.02f, .015f, .01f) : Branco); Canvas->DrawItem(It); Escreve(Canvas, P.Value, R, Branco, X + La + 9 * E, Y); X += La + Mede(P.Value, R) + 38 * E; }
+	float X = X0; Y += 48 * E; for (int32 I = 0; I < 7; I++) { const auto& P = A->bControle ? K2[I] : K1[I]; const FSlateFontInfo B = Letra(21 * E, TEXT("Bold")), R = Letra(21 * E); const float La = Mede(P.Key, B) + 20 * E; Faixa(Canvas, I == 1 ? Ambar : FLinearColor(1, 1, 1, .16f), X, Y - 4 * E, La, 34 * E); FCanvasTextItem It(FVector2D(X + 10 * E, Y), FText::FromString(Idioma::T(P.Key)), B, I == 1 ? FLinearColor(.02f, .015f, .01f) : Branco); Canvas->DrawItem(It); Escreve(Canvas, P.Value, R, Branco, X + La + 9 * E, Y); X += La + Mede(P.Value, R) + 38 * E; }
 }
 
 namespace
@@ -1040,7 +1049,7 @@ void APainel::Instrumento(const AAviao* A, float E, float X0, float Y0, float H)
 	{ const float Vy = FMath::Clamp(Sobe / 3000, -1., 1.) * H * .3f, Xs = X0 + L - 4 * E; if (FMath::Abs(Vy) > 1) Faixa(C, Verde, Xs, Vy > 0 ? Cy - Vy : Cy, 4 * E, FMath::Abs(Vy)); }
 	// rumo
 	Forma(C, Corta(Moldura, FVector2D(Cx, Hy), FVector2D(0, 1)), FLinearColor(.008f, .015f, .021f, .88f)); const float Me = L / 2 - Tw, Pg = Me / 35;
-	for (int32 G5 = FMath::CeilToInt((Rumo - 35) / 5) * 5; G5 <= Rumo + 35; G5 += 5) { const float Dx = (G5 - Rumo) * Pg, Al = FMath::Clamp((Me - FMath::Abs(Dx)) / (16 * E), 0.f, 1.f); Traco(C, FVector2D(Cx + Dx, Hy + 2 * E), FVector2D(Cx + Dx, Hy + (G5 % 10 ? 6 : 9) * E), 1.2f * E, Com(Fraco, Al)); if (G5 % 10 == 0) { const int32 Q = (G5 + 720) % 360; const bool bCardeal = Q % 90 == 0; static const TCHAR* Nome[] = { TEXT("N"), TEXT("L"), TEXT("S"), TEXT("O") }; Rotulo(C, bCardeal ? FString(Nome[Q / 90]) : FString::FromInt(Q / 10), (bCardeal ? 15 : 13) * E, Com(bCardeal ? Branco : Fraco, Al), Cx + Dx, Hy + 21 * E, .5f, bCardeal); } }
+	for (int32 G5 = FMath::CeilToInt((Rumo - 35) / 5) * 5; G5 <= Rumo + 35; G5 += 5) { const float Dx = (G5 - Rumo) * Pg, Al = FMath::Clamp((Me - FMath::Abs(Dx)) / (16 * E), 0.f, 1.f); Traco(C, FVector2D(Cx + Dx, Hy + 2 * E), FVector2D(Cx + Dx, Hy + (G5 % 10 ? 6 : 9) * E), 1.2f * E, Com(Fraco, Al)); if (G5 % 10 == 0) { const int32 Q = (G5 + 720) % 360; const bool bCardeal = Q % 90 == 0; static const TCHAR* Nome[2][4] = { { TEXT("N"), TEXT("L"), TEXT("S"), TEXT("O") }, { TEXT("N"), TEXT("E"), TEXT("S"), TEXT("W") } }; Rotulo(C, bCardeal ? FString(Nome[Idioma::Qual][Q / 90]) : FString::FromInt(Q / 10), (bCardeal ? 15 : 13) * E, Com(bCardeal ? Branco : Fraco, Al), Cx + Dx, Hy + 21 * E, .5f, bCardeal); } }
 	Forma(C, { FVector2D(Cx, Hy + 3 * E), FVector2D(Cx - 6 * E, Hy - 6 * E), FVector2D(Cx + 6 * E, Hy - 6 * E) }, Ambar);
 	Rotulo(C, A->Mach > .4 ? TEXT("M ") + Dec(A->Mach, TEXT(""), 2) : FString(A->bMetrico ? TEXT("km/h") : TEXT("kt")), 13 * E, Fraco, X0 + Tw / 2, Hy + 19 * E); Rotulo(C, A->bMetrico ? TEXT("m") : TEXT("ft"), 13 * E, Fraco, X0 + L - Tw / 2, Hy + 19 * E);
 	if (Chao < 2500 && !A->bSolo) Rotulo(C, FString::FromInt(FMath::Max(0, FMath::RoundToInt(Chao * .3048 * Ua))), 18 * E, Chao < 200 ? Ambar : Branco, Cx, Hy - 24 * E, .5f, true);
@@ -1107,10 +1116,10 @@ void APainel::DesenhaMenu(const AAviao* A, float E)
 {
 	UCanvas* C = Canvas; const float W = 980 * E, X0 = 64 * E, X1 = W - 56 * E, Xo = X0 + 290 * E; A->Alvos.Reset(); const FLinearColor Escuro(.02f, .015f, .01f);
 	Faixa(C, FLinearColor(.010f, .018f, .025f, .86f), 0, 0, W, C->SizeY); Escreve(C, A->bHangar ? TEXT("Menu") : TEXT("Voo em pausa"), Letra(46 * E, TEXT("Bold")), Branco, X0, 52 * E); Rotulo(C, A->F.Nome, 20 * E, Ambar, X1, 84 * E, 1);
-	float X = X0, Y = 142 * E; for (int32 I = 0; I < UE_ARRAY_COUNT(Abas); I++) { const bool bE = I == A->Aba; const FSlateFontInfo L = Letra(22 * E, bE ? TEXT("Bold") : TEXT("Regular")); const float La = Mede(Abas[I], Letra(22 * E, TEXT("Bold"))); Escreve(C, Abas[I], L, bE ? Branco : Fraco, X, Y); if (bE) Forma(C, Placa(X, Y + 38 * E, La, 4 * E, 2 * E), Ambar); A->Alvos.Add({ FBox2D(FVector2D(X - 11 * E, Y - 10 * E), FVector2D(X + La + 11 * E, Y + 46 * E)), I, -1, -1 }); X += La + 28 * E; }
+	float X = X0, Y = 142 * E; for (int32 I = 0; I < UE_ARRAY_COUNT(Abas); I++) { const bool bE = I == A->Aba; const FSlateFontInfo L = Letra(20 * E, bE ? TEXT("Bold") : TEXT("Regular")); const float La = Mede(Abas[I], Letra(20 * E, TEXT("Bold"))); Escreve(C, Abas[I], L, bE ? Branco : Fraco, X, Y); if (bE) Forma(C, Placa(X, Y + 38 * E, La, 4 * E, 2 * E), Ambar); A->Alvos.Add({ FBox2D(FVector2D(X - 11 * E, Y - 10 * E), FVector2D(X + La + 11 * E, Y + 46 * E)), I, -1, -1 }); X += La + 23 * E; }
 	Faixa(C, FLinearColor(1, 1, 1, .12f), X0, Y + 42 * E, X1 - X0, 1);
 	Y = 216 * E; const TArray<AAviao::FItem> L = const_cast<AAviao*>(A)->Itens(); const int32 Q = FMath::Clamp(A->Item, 0, L.Num() - 1); const FSlateFontInfo Lo = Letra(20 * E), Lf = Letra(20 * E, TEXT("Bold")); constexpr float Al0 = 42;
-	auto Texto = [&](const FString& S, const FSlateFontInfo& Fo, FLinearColor Cor, float Xt, float Yt) { FCanvasTextItem T(FVector2D(Xt, Yt), FText::FromString(S), Fo, Cor); C->DrawItem(T); };
+	auto Texto = [&](const FString& S, const FSlateFontInfo& Fo, FLinearColor Cor, float Xt, float Yt) { FCanvasTextItem T(FVector2D(Xt, Yt), FText::FromString(Idioma::T(S)), Fo, Cor); C->DrawItem(T); };
 	for (int32 I = 0; I < L.Num(); I++)
 	{
 		const AAviao::FItem& It = L[I]; const bool bE = I == Q; const float Y0 = Y, Al = Al0 * E;
@@ -1162,7 +1171,7 @@ namespace
 		Roda(C, O, R * 1.06, Hx(0x43494c)); Roda(C, O, R, Hx(0x101314)); const int32 K = (N.Num() - 1) * 5; for (int32 I = 0; I <= K; I++) { const double A = A0 + (A1 - A0) * I / K; const bool b = I % 5 == 0; Traco(C, Raio(O, A, R * .95), Raio(O, A, R * (b ? .8 : .87)), R * (b ? .035 : .015), Hx(0xe9eeea)); if (b) { const FVector2D P = Raio(O, A, R * .63); if (!N[I / 5].IsEmpty()) Rotulo(C, N[I / 5], R * .19, Cl, P.X, P.Y, .5f, true); } }
 		Rotulo(C, T, R * .13, Hx(0xb9c3c0), O.X, O.Y + R * .29); if (!Sub.IsEmpty()) Rotulo(C, Sub, R * .16, Cl, O.X, O.Y - R * .28, .5f, true); if (Verm > 0) Arco(C, O, R * .9, A0 + (A1 - A0) * Verm, A1, R * .05, Vm); Agulha(C, O, R * .82, A0 + (A1 - A0) * FMath::Clamp(V, 0., 1.));
 	}
-	FString Cardeal(int32 G5) { G5 = (G5 % 360 + 360) % 360; return G5 % 90 ? FString::FromInt(G5 / 10) : FString(G5 == 0 ? TEXT("N") : G5 == 90 ? TEXT("L") : G5 == 180 ? TEXT("S") : TEXT("O")); }
+	FString Cardeal(int32 G5) { G5 = (G5 % 360 + 360) % 360; return G5 % 90 ? FString::FromInt(G5 / 10) : FString(G5 == 0 ? TEXT("N") : G5 == 90 ? (Idioma::Qual ? TEXT("E") : TEXT("L")) : G5 == 180 ? TEXT("S") : Idioma::Qual ? TEXT("W") : TEXT("O")); }
 	double Indicada(const AAviao* A) { return A->bSolo ? A->Rola : A->Vel.Size() * FMath::Sqrt(Ro(A->GetActorLocation().Z / 100) / 1.225); }
 	double RumoDe(const AAviao* A) { return FMath::Fmod(A->GetActorRotation().Yaw + 90 + 720, 360.); }
 	double Giro01(const AAviao* A) { return !A->bLigado ? 0 : A->F.Paira ? .9 + .1 * A->Motor : .22 + .78 * A->Motor; }
@@ -1198,7 +1207,7 @@ void APainel::Relogios(const AAviao* A)
 	{ const FVector2D P = O(1, 0); Roda(C, P, R * 1.06, Hx(0x43494c)); const FPts M = Placa(P.X - R, P.Y - R, R * 2, R * 2, R); const double Rl = FMath::DegreesToRadians(-Q.Roll), Py = FMath::Clamp(Q.Pitch, -30., 30.) * R / 30; const FVector2D Ba(-FMath::Sin(Rl), FMath::Cos(Rl)), Di(FMath::Cos(Rl), FMath::Sin(Rl)); Forma(C, M, Hx(0x2c7cc8)); const FPts T = Corta(M, P + Ba * Py, Ba); if (T.Num() > 2) Forma(C, T, Hx(0x5c3d20)); for (int32 G5 : { -20, -10, 0, 10, 20 }) { const FVector2D Z = P + Ba * (Py - G5 * R / 30); if ((Z - P).Size() < R * .85) Traco(C, Z - Di * R * (G5 ? .25 : .5), Z + Di * R * (G5 ? .25 : .5), G5 ? 2 : 3, Cl); }
 	  const FLinearColor Y = Hx(0xffd94a); Traco(C, P + FVector2D(-R * .55, 0), P + FVector2D(-R * .18, 0), R * .06, Y); Traco(C, P + FVector2D(-R * .18, 0), P + FVector2D(0, R * .12), R * .06, Y); Traco(C, P + FVector2D(0, R * .12), P + FVector2D(R * .18, 0), R * .06, Y); Traco(C, P + FVector2D(R * .18, 0), P + FVector2D(R * .55, 0), R * .06, Y); }
 	Mostrador(C, O(2, 0), R, TEXT("ALTITUDE"), 0, 2 * PI, { TEXT("0"), TEXT("1"), TEXT("2"), TEXT("3"), TEXT("4"), TEXT("5"), TEXT("6"), TEXT("7"), TEXT("8"), TEXT("9"), TEXT("") }, FMath::Fmod(FMath::Max(0., Alt), 1000.) / 1000, Milhar(Alt) + (A->bMetrico ? TEXT(" m") : TEXT(" ft"))); Agulha(C, O(2, 0), R * .5, FMath::Fmod(FMath::Max(0., Alt), 10000.) / 10000 * 2 * PI, .09);
-	Mostrador(C, O(0, 1), R, TEXT("CURVA"), -1, 1, { TEXT("E"), TEXT(""), TEXT("D") }, .5 + FMath::Clamp(FMath::DegreesToRadians(Q.Roll), -1., 1.) / 2);
+	Mostrador(C, O(0, 1), R, TEXT("CURVA"), -1, 1, { Idioma::Qual ? TEXT("L") : TEXT("E"), TEXT(""), Idioma::Qual ? TEXT("R") : TEXT("D") }, .5 + FMath::Clamp(FMath::DegreesToRadians(Q.Roll), -1., 1.) / 2);
 	{ const FVector2D P = O(1, 1); Roda(C, P, R * 1.06, Hx(0x43494c)); Roda(C, P, R, Hx(0x101314)); const double Ru = RumoDe(A); for (int32 G5 = 0; G5 < 360; G5 += 30) { const FVector2D Z = Raio(P, FMath::DegreesToRadians(G5 - Ru), R * .74); Rotulo(C, Cardeal(G5), R * .22, G5 % 90 ? Hx(0xdfe5e2) : Hx(0xffd94a), Z.X, Z.Y, .5f, true); } Traco(C, P + FVector2D(0, -R * .5), P + FVector2D(0, R * .4), R * .05, Am); Traco(C, P + FVector2D(-R * .35, -R * .05), P + FVector2D(R * .35, -R * .05), R * .05, Am); Traco(C, P + FVector2D(-R * .14, R * .32), P + FVector2D(R * .14, R * .32), R * .05, Am); }
 	Mostrador(C, O(2, 1), R, TEXT("SUBIDA"), -PI / 2 - 2.6, -PI / 2 + 2.6, { TEXT("-"), TEXT(""), TEXT("0"), TEXT(""), TEXT("+") }, .5 + FMath::Clamp((A->bSolo ? 0 : A->VSolo().Z) / 15, -1., 1.) / 2);
 	if (bPlana) { Mostrador(C, O(3, 0), R, TEXT("FORÇA G"), -2.4, 2.4, { TEXT("-2"), TEXT("0"), TEXT("2"), TEXT("4"), TEXT("6") }, (A->Nz + 2) / 8); Mostrador(C, O(3, 1), R, TEXT("FREIO AER."), -2.4, 2.4, { TEXT("0"), TEXT(""), TEXT("½"), TEXT(""), TEXT("1") }, A->SplT); }

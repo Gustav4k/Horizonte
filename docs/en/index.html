@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizonte: a flight simulator on the real planet</title>
+<meta name="description" content="Free flight simulator for Windows, in English and Portuguese: 36 aircraft, with real terrain and satellite imagery of the whole planet.">
+<meta property="og:title" content="Horizonte">
+<meta property="og:description" content="36 aircraft and the whole planet to fly over. Free, for Windows.">
+<meta property="og:image" content="https://gustav4k.github.io/Horizonte/img/rio.jpg">
+<link rel="alternate" hreflang="pt-BR" href="https://gustav4k.github.io/Horizonte/">
+<link rel="alternate" hreflang="en" href="https://gustav4k.github.io/Horizonte/en/">
+<link rel="icon" href="../img/icone.png">
+<style>
+:root { --ink: #f2f5f3; --dim: #b4c3c6; --bg: #0a1921; --line: rgba(214, 231, 233, .2); --sock: #ff8f45; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 18px/1.55 Bahnschrift, "Segoe UI", system-ui, sans-serif; }
+a { color: inherit; text-underline-offset: 4px; } :focus-visible { outline: 3px solid var(--sock); outline-offset: 3px; }
+.topo { position: relative; min-height: min(92vh, 900px); display: grid; align-items: end; overflow: hidden; }
+.topo video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.topo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 30%, rgba(10, 25, 33, .92) 88%, var(--bg)); }
+.topo > div { position: relative; z-index: 1; }
+.w { width: min(1160px, 100% - 40px); margin-inline: auto; }
+h1 { font-size: clamp(56px, 11vw, 132px); line-height: .95; letter-spacing: -.035em; font-weight: 600; }
+h2 { font-size: clamp(28px, 4vw, 42px); line-height: 1.1; letter-spacing: -.02em; font-weight: 600; margin-bottom: 20px; }
+p { max-width: 62ch; } .topo p { font-size: clamp(19px, 2.2vw, 25px); margin: 14px 0 26px; } .fraco { color: var(--dim); font-size: 16px; }
+.b { display: flex; flex-wrap: wrap; gap: 12px; padding-bottom: 40px; }
+.bt { display: inline-block; padding: 13px 24px; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; background: rgba(10, 25, 33, .6); }
+.bt:hover { border-color: var(--ink); } .bt.p { background: var(--sock); border-color: var(--sock); color: #2a1206; font-weight: 600; } .bt.p:hover { background: #ffa566; }
+section { padding: 72px 0 0; } footer { padding: 72px 0 48px; }
+.fotos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+figure img { width: 100%; height: auto; display: block; border-radius: 4px; } figcaption { color: var(--dim); font-size: 16px; padding-top: 8px; }
+.rol { overflow-x: auto; } table { border-collapse: collapse; width: 100%; min-width: 560px; } th, td { text-align: left; padding: 13px 16px 13px 0; border-bottom: 1px solid var(--line); vertical-align: top; } th { font-weight: 600; }
+.lingua { position: absolute !important; top: 20px; inset-inline: 0; text-align: right; } .lingua a { display: inline-block; padding: 10px 16px; border-radius: 4px; background: rgba(10, 25, 33, .75); }
+ul { padding-left: 20px; display: grid; gap: 8px; }
+</style>
+</head>
+<body>
+<header class="topo">
+  <video src="../voo.mp4" poster="../img/rio.jpg" muted loop playsinline controls aria-label="Flight recorded in the game"></video>
+  <div class="w lingua"><a href="../" hreflang="pt-BR" lang="pt-BR">Português</a></div>
+  <div class="w">
+    <h1>Horizonte</h1>
+    <p>Pick one of 36 aircraft and fly anywhere on Earth. Free, for Windows, in English and Portuguese.</p>
+    <div class="b">
+      <a class="bt p" href="https://github.com/Gustav4k/Horizonte/releases/tag/v2.4.3">Download 2.4.3 (1.70 GB)</a>
+      <a class="bt" href="https://github.com/Gustav4k/Horizonte/releases/tag/v1.2.0">Light version (148 MB, in Portuguese)</a>
+      <button class="bt" id="v" hidden style="font:inherit;color:inherit;cursor:pointer">Pause video</button>
+    </div>
+  </div>
+</header>
+<main class="w">
+  <section><h2>The real planet</h2>
+    <p style="margin-bottom:28px">The terrain and satellite imagery are real. Vegetation changes with the biome, the clock follows each local time zone, and the copilot takes over whenever you just want to look around.</p>
+    <div class="fotos">
+      <figure><img loading="lazy" width="1600" height="900" src="../img/iguacu.jpg" alt="Cessna over Iguazu Falls"><figcaption>Iguazu Falls</figcaption></figure>
+      <figure><img loading="lazy" width="1600" height="900" src="../img/galeao.jpg" alt="Galeão terminal and apron seen from the air"><figcaption>Galeão airport in Rio, with its real layout</figcaption></figure>
+      <figure><img loading="lazy" width="1600" height="900" src="../img/cockpit-en.jpg" alt="F-22 cockpit with Rio de Janeiro ahead"><figcaption>F-22 cockpit with working displays</figcaption></figure>
+      <figure><img loading="lazy" width="1600" height="900" src="../img/estrondo.jpg" alt="Fighter jet wrapped in a disc of vapor"><figcaption>Sonic boom</figcaption></figure>
+      <figure><img loading="lazy" width="1600" height="900" src="../img/noite.jpg" alt="Rio de Janeiro lit up in the rain at night"><figcaption>Rio on a rainy night</figcaption></figure>
+      <figure><img loading="lazy" width="1600" height="900" src="../img/alpes.jpg" alt="Forested mountains in the Alps"><figcaption>The Alps</figcaption></figure>
+    </div>
+  </section>
+  <section><h2>Which one to download</h2>
+    <div class="rol"><table>
+      <tr><th></th><th>2.4.3, current</th><th>1.2.0, light</th></tr>
+      <tr><th>Best for</th><td>PCs with a dedicated graphics card</td><td>a quick try, or simpler PCs</td></tr>
+      <tr><th>Built with</th><td>Unreal Engine 5.8</td><td>three.js</td></tr>
+      <tr><th>Languages</th><td>English and Portuguese</td><td>Portuguese only</td></tr>
+      <tr><th>System</th><td>Windows 10 or 11, DirectX 12</td><td>Windows 10 or 11, WebGL 2</td></tr>
+    </table></div>
+    <p class="fraco" style="margin-top:16px">The installer is not digitally signed, so Windows may warn you about it. Download it only from the buttons on this page.</p>
+  </section>
+  <section><h2>Never flown before?</h2>
+    <p>Open <b>Challenges &gt; First flight</b>. In two minutes, the game shows you each key right when you need it: throttle up, take off, turn and level out. Then the copilot lands for you.</p>
+  </section>
+  <section><h2>What changed in 2.0.0</h2>
+    <ul><li>The whole game rebuilt in Unreal Engine</li><li>Cockpits in all 36 aircraft</li><li>Major airports with their real layouts</li><li>Waterfalls, reefs and vegetation by biome</li><li>Thunderstorms, stars, the moon and aircraft lights</li></ul>
+    <p style="margin-top:18px"><a href="https://github.com/Gustav4k/Horizonte/blob/main/CHANGELOG.md">Full changelog (in Portuguese)</a> · <a href="https://github.com/Gustav4k/Horizonte/issues/new/choose">Report a problem or share an idea</a></p>
+  </section>
+</main>
+<footer class="w fraco">
+  <p>Video and photos captured in the game itself. Fan project, not affiliated with any manufacturer, studio, Epic Games or Microsoft. Maps: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data), Terrain Tiles on AWS and © OpenStreetMap contributors. <a href="https://github.com/Gustav4k/Horizonte/blob/main/CREDITOS.md">All credits</a> · <a href="https://github.com/Gustav4k/Horizonte">Code</a></p>
+</footer>
+<script>
+const f = document.querySelector('video'), b = document.getElementById('v'), n = () => b.textContent = f.paused ? 'Play video' : 'Pause video';
+f.controls = false; b.hidden = false; f.onplay = f.onpause = n; b.onclick = () => f.paused ? f.play() : f.pause(); n();
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) f.play().catch(n);
+</script>
+</body>
+</html>
