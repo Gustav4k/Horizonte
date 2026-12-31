@@ -2,7 +2,7 @@
 
 A linha **2.x** é o jogo atual, feito na Unreal Engine. A linha **1.x** é a versão leve, feita em three.js.
 
-## 2.4.3 · 30/12/2026
+## 2.0.4 · 30/12/2026
 - **Jogo em inglês:** menus, avisos, aulas, desafios, instrumentos, etiquetas da cabine e voz. A nova aba **Idioma** troca na hora, sem reiniciar
 - Na primeira abertura, o jogo segue o idioma do Windows: português se ele estiver em português, inglês nos outros casos
 - O instalador também fala inglês
