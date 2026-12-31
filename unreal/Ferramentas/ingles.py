@@ -94,7 +94,7 @@ Faróis ligados: acendem à noite e com o trem baixado|Landing lights armed: the
 Faróis desligados|Landing lights off
 Esconder o painel|Hide the display
 Foto|Photo
-Foto em Imagens/Horizonte|Photo saved in Pictures/Horizonte
+Foto em Imagens/Horizon|Photo saved in Pictures/Horizon
 no menu|in menu
 no hangar|in hangar
 Trocar os efeitos visuais|Change the visual style

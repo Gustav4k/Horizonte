@@ -1,6 +1,6 @@
 # Créditos e licenças de terceiros
 
-O Horizonte é um projeto de fã, sem vínculo com fabricantes de aeronaves, estúdios de cinema, a Epic Games ou a Microsoft. Nomes e desenhos de aeronaves, filmes e marcas pertencem aos seus donos. Os modelos 3D foram feitos para o projeto.
+O Horizon é um projeto de fã, sem vínculo com fabricantes de aeronaves, estúdios de cinema, a Epic Games ou a Microsoft. Nomes e desenhos de aeronaves, filmes e marcas pertencem aos seus donos. Os modelos 3D foram feitos para o projeto.
 
 ## Dados
 
@@ -27,7 +27,7 @@ Unreal é marca ou marca registrada da Epic Games, Inc. nos Estados Unidos e em 
 
 ## Aviso de licença dos três programas acima
 
-Estes textos são exigidos pelos autores deles e **não valem para o Horizonte**, que tem todos os direitos reservados ([LICENSE](LICENSE)).
+Estes textos são exigidos pelos autores deles e **não valem para o Horizon**, que tem todos os direitos reservados ([LICENSE](LICENSE)).
 
 - three.js: Copyright © 2010-2026 three.js authors
 - meshoptimizer: Copyright (c) 2016-2026 Arseny Kapoulkine

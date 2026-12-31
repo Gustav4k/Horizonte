@@ -33,7 +33,7 @@ Os servidores de mapa recebem os pedidos dos pedaços do mapa por onde você voa
 Cada release mostra o SHA-256 do instalador. No PowerShell, na pasta do arquivo:
 
 ```powershell
-Get-FileHash .\Horizonte-Instalador-*.exe
+Get-FileHash .\Horizon-Instalador-*.exe
 ```
 
 O resultado precisa ser igual ao da página da release.
