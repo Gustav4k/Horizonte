@@ -4,7 +4,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
-Name "Horizonte (Unreal)"
+Name "Horizon"
 OutFile "${SAI}"
 InstallDir "$LOCALAPPDATA\Programs\HorizonteUnreal"
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\HorizonteUnreal"
@@ -24,12 +24,12 @@ Var Atualiza
 ; o Windows escolhe; fora dessas duas vale a primeira
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "PortugueseBR"
-LangString Espera ${LANG_ENGLISH} "Waiting for Horizonte to close..."
-LangString Espera ${LANG_PORTUGUESEBR} "Esperando o Horizonte fechar..."
-LangString Feche ${LANG_ENGLISH} "Close Horizonte to continue the installation."
-LangString Feche ${LANG_PORTUGUESEBR} "Feche o Horizonte para continuar a instalação."
-LangString Aberto ${LANG_ENGLISH} "Horizonte is still running."
-LangString Aberto ${LANG_PORTUGUESEBR} "O Horizonte continua aberto."
+LangString Espera ${LANG_ENGLISH} "Waiting for Horizon to close..."
+LangString Espera ${LANG_PORTUGUESEBR} "Esperando o Horizon fechar..."
+LangString Feche ${LANG_ENGLISH} "Close Horizon to continue the installation."
+LangString Feche ${LANG_PORTUGUESEBR} "Feche o Horizon para continuar a instalação."
+LangString Aberto ${LANG_ENGLISH} "Horizon is still running."
+LangString Aberto ${LANG_PORTUGUESEBR} "O Horizon continua aberto."
 Function .onInit
   ${GetParameters} $0
   ClearErrors
@@ -73,9 +73,12 @@ Section
   SetCompress auto
   File /r /x *.ucas /x *.utoc /x d3d12SDKLayers.dll /x vc_redist.arm64.exe "${ORIG}\*.*"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
-  CreateShortcut "$DESKTOP\Horizonte (Unreal).lnk" "$INSTDIR\Horizonte.exe"
-  CreateShortcut "$SMPROGRAMS\Horizonte (Unreal).lnk" "$INSTDIR\Horizonte.exe"
-  WriteRegStr HKCU "${REG}" "DisplayName" "Horizonte (Unreal)"
+  ; até a 2.0.4 o jogo se chamava Horizonte
+  Delete "$DESKTOP\Horizonte (Unreal).lnk"
+  Delete "$SMPROGRAMS\Horizonte (Unreal).lnk"
+  CreateShortcut "$DESKTOP\Horizon.lnk" "$INSTDIR\Horizonte.exe"
+  CreateShortcut "$SMPROGRAMS\Horizon.lnk" "$INSTDIR\Horizonte.exe"
+  WriteRegStr HKCU "${REG}" "DisplayName" "Horizon"
   WriteRegStr HKCU "${REG}" "DisplayVersion" "${VER}"
   WriteRegStr HKCU "${REG}" "Publisher" "Gustav4k"
   WriteRegStr HKCU "${REG}" "InstallLocation" "$INSTDIR"
@@ -104,7 +107,7 @@ Section "Uninstall"
   Delete "$INSTDIR\Manifest_*.txt"
   Delete "$INSTDIR\Desinstalar.exe"
   RMDir "$INSTDIR"
-  Delete "$DESKTOP\Horizonte (Unreal).lnk"
-  Delete "$SMPROGRAMS\Horizonte (Unreal).lnk"
+  Delete "$DESKTOP\Horizon.lnk"
+  Delete "$SMPROGRAMS\Horizon.lnk"
   DeleteRegKey HKCU "${REG}"
 SectionEnd

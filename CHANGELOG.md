@@ -2,6 +2,12 @@
 
 A linha **2.x** é o jogo atual, feito na Unreal Engine. A linha **1.x** é a versão leve, feita em three.js.
 
+## 2.0.5 · 31/12/2026
+- **O jogo agora se chama Horizon.** A logo é a mesma, e as preferências e notas dos desafios continuam valendo
+- A companhia aérea do jogo mudou de nome junto: as pinturas de oito aeronaves dizem HORIZON
+- As fotos novas vão para `Imagens/Horizon`; as antigas ficam em `Imagens/Horizonte`
+- O atalho antigo é trocado pelo novo ao atualizar
+
 ## 2.0.4 · 30/12/2026
 - **Jogo em inglês:** menus, avisos, aulas, desafios, instrumentos, etiquetas da cabine e voz. A nova aba **Idioma** troca na hora, sem reiniciar
 - Na primeira abertura, o jogo segue o idioma do Windows: português se ele estiver em português, inglês nos outros casos

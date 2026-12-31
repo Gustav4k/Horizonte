@@ -1,6 +1,6 @@
 <div align="center">
 
-# Horizonte
+# Horizon
 
 **A flight simulator on the real planet. Free, for Windows, in English and Portuguese.**
 
@@ -8,7 +8,7 @@
 
 ![Flight over Rio de Janeiro](docs/img/voo.webp)
 
-[**Download 2.0.4**](https://github.com/Gustav4k/Horizonte/releases/tag/v2.0.4) (1.70 GB) · [**Download the light version**](https://github.com/Gustav4k/Horizonte/releases/tag/v1.2.0) (148 MB, in Portuguese) · [Game page](https://gustav4k.github.io/Horizonte/en/)
+[**Download 2.0.5**](https://github.com/Gustav4k/Horizonte/releases/tag/v2.0.5) (1.70 GB) · [**Download the light version**](https://github.com/Gustav4k/Horizonte/releases/tag/v1.2.0) (148 MB, in Portuguese) · [Game page](https://gustav4k.github.io/Horizonte/en/)
 
 </div>
 
@@ -16,7 +16,7 @@ Pick one of 36 aircraft, from Santos-Dumont's 14-Bis to the SR-71, and fly anywh
 
 ## Which version to download
 
-| | **2.0.4 · current** | **1.2.0 · light** |
+| | **2.0.5 · current** | **1.2.0 · light** |
 |---|---|---|
 | Built with | Unreal Engine 5.8 | three.js and Electron |
 | Download | 1.70 GB | 148 MB |
@@ -66,7 +66,7 @@ Open **Challenges > First flight**. The game shows each key on screen, right whe
 
 64-bit Windows 10 or 11.
 
-| | 2.0.4 | Light |
+| | 2.0.5 | Light |
 |---|---|---|
 | Graphics card | dedicated, with DirectX 12 and 8 GB (the only setup tested) | with WebGL 2 |
 | Disk space | about 2 GB to install, plus the download | about 400 MB, plus up to 2 GB of cached maps |

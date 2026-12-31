@@ -22,7 +22,7 @@ app.whenReady().then(() => {
     return f.startsWith(root + path.sep) && fs.existsSync(f) ? net.fetch(pathToFileURL(f).href) : new Response('', { status: 404 });
   });
   win = new BrowserWindow({
-    width: 1600, height: 960, minWidth: 1024, minHeight: 640, show: !TEST, fullscreen: !TEST, backgroundColor: '#0b171e', title: 'Horizonte',
+    width: 1600, height: 960, minWidth: 1024, minHeight: 640, show: !TEST, fullscreen: !TEST, backgroundColor: '#0b171e', title: 'Horizon',
     icon: path.join(root, 'icon.png'),
     webPreferences: { preload: path.join(root, 'preload.js'), backgroundThrottling: false }
   });
@@ -30,7 +30,7 @@ app.whenReady().then(() => {
   const quedas = [];
   if (!TEST || process.env.HZ_QUEDA) win.webContents.on('render-process-gone', async (e, d) => { // o voo salvo aparece em Continuar
     if (d.reason === 'clean-exit') return; const ms = espera(quedas, Date.now()); console.log('queda', d.reason, ms); if (ms !== null) return setTimeout(() => win.isDestroyed() || win.reload(), ms); if (TEST) return;
-    const { response } = await dialog.showMessageBox(win, { type: 'error', title: 'Horizonte', message: 'O jogo fechou várias vezes seguidas', detail: `Causa informada pelo Windows: ${d.reason} (${d.exitCode}).\n\nAtualize o driver da placa de vídeo e feche outros programas pesados. Se continuar, abra o jogo e escolha a qualidade Baixo em Opções.`, buttons: ['Tentar de novo', 'Fechar'], cancelId: 1 });
+    const { response } = await dialog.showMessageBox(win, { type: 'error', title: 'Horizon', message: 'O jogo fechou várias vezes seguidas', detail: `Causa informada pelo Windows: ${d.reason} (${d.exitCode}).\n\nAtualize o driver da placa de vídeo e feche outros programas pesados. Se continuar, abra o jogo e escolha a qualidade Baixo em Opções.`, buttons: ['Tentar de novo', 'Fechar'], cancelId: 1 });
     if (response) app.quit(); else { quedas.length = 0; win.reload(); }
   });
   win.webContents.on('will-navigate', e => { if (!e.url.startsWith('app://horizonte/')) e.preventDefault(); }); // só o próprio jogo pode recarregar
